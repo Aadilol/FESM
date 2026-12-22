@@ -1,5 +1,24 @@
 services:
+  collector:
+    build: .
+    command: ["node", "server/worker.ts"]
+    init: true
+    environment:
+      FESM_ENV: production
+    volumes:
+      - news:/app/.murmur-production
+    healthcheck:
+      test: ["CMD", "node", "server/collector-status.ts"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 45s
+    restart: unless-stopped
+    stop_grace_period: 190s
   app:
+    depends_on:
+      collector:
+        condition: service_healthy
     build: .
     init: true
     environment:

@@ -33,16 +33,28 @@ Use Node 24 from the repository root. To exercise the production code locally wi
 npm ci
 npm run build
 Copy-Item server.env.example .env.server
+npm run collector
+# In a second terminal in the same directory
 npm start
 ```
 
 Copy the example only on first setup. Open http://127.0.0.1:8080/ and check http://127.0.0.1:8080/healthz. Stop the local staging Vite process first so only one instance manages staging data. The Node service serves the compiled app, /api/pulse and /api/history. It loads the frontend into memory at startup. Restart after each build. Health checks verify that the service can read the SQLite feed table. A 200 response does not indicate feed freshness.
 
-Only npm start loads the optional .env.server file. Shell settings take precedence. The service requires FESM_ENV=staging or production. HOST defaults to 127.0.0.1 and PORT to 8080. Bind a wildcard address only on a private network behind a reverse proxy. Collection scripts still require the corresponding shell environment. Until the scheduled collector is installed, opening the live app triggers feed refreshes.
+The compiled server, continuous worker and its status command load the optional .env.server file. Shell settings take precedence. The service requires FESM_ENV=staging or production. HOST defaults to 127.0.0.1 and PORT to 8080. Bind a wildcard address only on a private network behind a reverse proxy. One-shot collection scripts still require the corresponding shell environment.
+
+## Continuous collection
+
+Run one `npm run collector` process per staging or production database. It starts immediately, checks primary feeds every minute and records a nonempty Time Machine snapshot after each check. Regional feeds and semantic indexing run independently, with at most one active batch of each type. Individual publishers retain their refresh schedules and retry delays. The indexer can download the model on first use. No web process is needed for collection.
+
+The compiled server reads SQLite with query-only mode after schema setup. You can stop or restart it while the collector runs. Without the collector the server can still serve existing data, but it will not fetch new posts or record history. Avoid running Vite staging or manual collection on the same database while the worker runs.
+
+- Run `npm run collector:status` locally or `docker compose -p fesm exec collector node server/collector-status.ts` in the stack. Exit code 0 means a live lease and a completed cycle within 150 seconds. Check the last successful primary and regional timestamps, failure count and last recorded snapshot separately. Timestamps are Unix milliseconds. A healthy scheduler can still have unavailable feeds.
+- Use `docker compose -p fesm logs --tail 100 collector` to investigate failures. The app waits for initial worker health on Compose startup. A later worker outage does not shut down a running app.
+- Stop with Ctrl+C or SIGTERM. In-flight work drains and the SQLite lease is released. After a forced stop, allow up to 150 seconds for expiry before a new worker can claim the database. Compose retries exited processes. Do not delete the database to clear a lock.
 
 ## Single-host deployment configuration
 
-The Dockerfile builds the UI and runs Node directly as a non-root user. The production Compose stack contains one app process and a Caddy reverse proxy. Configure FESM_DOMAIN as a bare hostname in the deployment environment. Point its DNS records at the host and make ports 80 and 443 available for [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https). The Node port stays inside the Compose network.
+The Dockerfile builds the UI and runs Node directly as a non-root user. The production Compose stack contains a collector, an app process and a Caddy reverse proxy. Configure FESM_DOMAIN as a bare hostname in the deployment environment. Point its DNS records at the host and make ports 80 and 443 available for [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https). The Node port stays inside the Compose network.
 
 Validate with `docker compose -p fesm config --quiet` and build with `docker compose -p fesm build`. When ready to publish, run `docker compose -p fesm up -d`. Inspect `docker compose -p fesm ps`, the logs and the public /healthz route. Check the globe and history API through HTTPS. The restart policy handles process exits. An unhealthy status alone does not restart the process.
 
@@ -100,7 +112,7 @@ Bluesky samples Discover and Mastodon samples trending public posts on mastodon.
 
 ## Feeds and refresh
 
-The browser checks `GET /api/pulse` every 30 seconds while the globe runs. A request returns cached data immediately and schedules independent, due fetches. No background service is installed. Multiple tabs share a local database and refresh schedule. A failed provider retains its previous items, with an error displayed in Data sources. GitHub can throttle unauthenticated requests. The collector honors provider retry times.
+The browser checks `GET /api/pulse` every 30 seconds while the globe runs. Production requests only read collected data. Vite development and preview trigger due fetches on demand. Multiple tabs share a local database and refresh schedule. A failed provider retains its previous items, with an error displayed in Data sources. GitHub can throttle unauthenticated requests. The collector honors provider retry times.
 
 | Source | Sample per refresh | Minimum interval |
 | --- | --- | --- |
@@ -135,7 +147,7 @@ The timeline runs across the bottom of the atlas. Tap it to expand on phones. Dr
 The chart shows posts published in the preceding hour across all topics. Select a labeled region to follow its hourly activity, or open a discovery to track the matching posts in that group. When a selected conversation is absent, you can jump to its first match in the current range if one exists. Matching uses stable IDs and shared story links across the boundary between reconstructed and recorded data. Similar conversations may split or merge. A missing group can also mean it fell outside the discovery list.
 
 - **Reconstructed** moments use publication times from up to seven days of cached posts on the first successful discovery run. FESM recomputes rankings and semantic groups at intervals of one to thirty minutes. The available feeds and titles can differ from what a visitor would have seen then.
-- **Recorded** moments preserve a nonempty globe snapshot at most once per minute when the server serves data. Polling continues during replay. The browser keeps the chosen timeline fixed until you reopen it or switch ranges. Closing the app can leave gaps. In long gaps the chart leaves blank space and shows the last available snapshot.
+- **Recorded** moments preserve a nonempty globe snapshot at most once per minute while the collector runs, even with no visitors. Polling continues during replay. The browser keeps the chosen timeline fixed until you reopen it or switch ranges. Stopping the worker or running out of eligible posts can leave gaps. In long gaps the chart leaves blank space and shows the last available snapshot.
 - SQLite keeps compressed snapshots for up to 30 days, including the linked samples even after the raw posts expire. `GET /api/history?hours=24` supports 1, 6, 24, 168 or 720 hours on the server, with the first four in the interface, capped by available data. Longer ranges are sampled to roughly 360 moments. The offline export includes finer detail for recent hours and coarser intervals further back.
 
 ## Emerging topics

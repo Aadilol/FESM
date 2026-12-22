@@ -163,12 +163,13 @@ export function regional(db: DatabaseSync) {
     'INSERT INTO regional_reports(url,source,title,summary,published,seen,image) VALUES(?,?,?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET image=excluded.image WHERE excluded.image IS NOT NULL AND regional_reports.source=excluded.source',
   )
   const done = db.prepare('UPDATE regional_status SET success=?,due=? WHERE source=?')
+  let stopped = false
   let pending: Promise<void> | undefined
   async function collect(now: number) {
     db.prepare('DELETE FROM regional_reports WHERE published<?').run(now - 7 * day)
     const queue = Object.entries(feeds)
     async function worker() {
-      while (queue.length) {
+      while (!stopped && queue.length) {
         const [source, url] = queue.shift()!
         if (!claim.run(source, now + 600000, now).changes) continue
         try {
@@ -201,6 +202,7 @@ export function regional(db: DatabaseSync) {
         pending = undefined
       }))
     },
+    stop() { stopped = true },
     wait() {
       return pending
     },

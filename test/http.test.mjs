@@ -27,9 +27,11 @@ test('compiled site, private files, health and live API use one listener', async
   write('FESM.html', 'private archive')
   assert.throws(() => loadSite(dir), /Incomplete/)
   write('assets/index-12345678.js', 'export {}')
-  const store = createStore(new DatabaseSync(':memory:'), async (source, published) => [{
-    source, published, title: 'Space exploration', tags: '', url: 'https://example.org/story',
-  }])
+  const db = new DatabaseSync(':memory:')
+  const store = createStore(db, undefined, false, false)
+  let refreshes = 0
+  store.refresh = async () => { refreshes++ }
+  db.exec('PRAGMA query_only=ON')
   const server = webServer(store, loadSite(dir))
   t.after(async () => {
     await new Promise(resolve => server.close(resolve))
@@ -53,6 +55,7 @@ test('compiled site, private files, health and live API use one listener', async
   assert.equal(live.headers.get('cache-control'), 'no-store')
   assert.ok((await live.json()).clusters.length)
   assert.ok((await (await get('/api/history?hours=24')).json()).first)
+  assert.equal(refreshes, 0)
   store.healthy = () => false
   assert.equal((await get('/healthz')).status, 503)
 })

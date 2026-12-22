@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ranges, type RangeHours } from '../src/history.ts'
 import type { openStore } from './store.ts'
 
-export function api(store: ReturnType<typeof openStore>) {
+export function api(store: ReturnType<typeof openStore>, refreshOnRequest = false) {
   let refreshing: Promise<void> | undefined
   return function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const path = req.url?.split('?', 1)[0]
@@ -22,9 +22,11 @@ export function api(store: ReturnType<typeof openStore>) {
         }
         res.end(JSON.stringify(store.archive(hours, store.snapshot().asOf)))
       } else {
-        refreshing ??= store.refresh()
-          .catch((error) => console.warn('Refresh failed', error))
-          .finally(() => { refreshing = undefined })
+        if (refreshOnRequest) {
+          refreshing ??= store.refresh()
+            .catch((error) => console.warn('Refresh failed', error))
+            .finally(() => { refreshing = undefined })
+        }
         res.end(JSON.stringify(store.snapshot()))
       }
     } catch (error) {

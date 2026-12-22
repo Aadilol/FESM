@@ -7,7 +7,7 @@ function connect(server: ViteDevServer | PreviewServer) {
   requireLocalRuntime()
   const store = openStore(true)
   server.httpServer?.once('close', () => void store.close())
-  server.middlewares.use(api(store))
+  server.middlewares.use(api(store, true))
 }
 export default defineConfig({
   server: {

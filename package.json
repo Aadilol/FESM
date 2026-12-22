@@ -8,6 +8,8 @@
     "environment": "node scripts/environment.mjs",
     "dev:staging": "node scripts/staging.mjs",
     "dev": "vite --host 127.0.0.1",
+    "collector": "node --env-file-if-exists=.env.server server/worker.ts",
+    "collector:status": "node --env-file-if-exists=.env.server server/collector-status.ts",
     "collect": "node scripts/collect.mjs",
     "discover": "node scripts/discover.mjs",
     "news": "node scripts/news.mjs",

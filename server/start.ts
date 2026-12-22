@@ -2,11 +2,11 @@ import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { settings, loadSite, webServer } from './http.ts'
 import { runtime } from './runtime.ts'
-import { openStore } from './store.ts'
+import { openReader } from './store.ts'
 
 const address = settings(process.env)
 const files = loadSite(resolve(import.meta.dirname, '../dist'))
-const store = openStore(true)
+const store = openReader()
 const server = webServer(store, files)
 try {
   server.listen(address)

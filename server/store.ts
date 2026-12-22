@@ -15,7 +15,14 @@ export function openStore(semantic = false) {
   return createStore(openDatabase(), fetchFeed, semantic)
 }
 
-export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false) {
+export function openReader() {
+  const db = openDatabase()
+  const store = createStore(db, fetchFeed, false, false)
+  db.exec('PRAGMA query_only=ON')
+  return store
+}
+
+export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false, record = true) {
   db.exec(`
  PRAGMA busy_timeout=4000;
  PRAGMA journal_mode=WAL;
@@ -99,20 +106,21 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     }
   }
 
-  function refresh(now = Date.now()) {
+  function refreshFeeds(now: number) {
     for (const name of platforms) {
       if (pending.has(name)) continue
       const job = refreshOne(name, now).finally(() => pending.delete(name))
       pending.set(name, job)
     }
-    const feeds = Promise.all(pending.values()).then(() => updateIndex(now))
+    return Promise.all(pending.values())
+  }
+  function refreshRegional(now: number) {
+    return regionalNews.refresh(now).then(() => { reports = undefined })
+  }
+  function refresh(now = Date.now()) {
+    const feeds = refreshFeeds(now).then(() => updateIndex(now))
     if (!semantic) return feeds
-    return Promise.all([
-      feeds,
-      regionalNews.refresh(now).then(() => {
-        if (Date.now() - checked > 60000) reports = undefined
-      }),
-    ]).then(() => {})
+    return Promise.all([feeds, refreshRegional(now)]).then(() => {})
   }
   function snapshot(now = Date.now()): Snapshot {
     if (cached && now >= cached.asOf && now - cached.asOf < 15000)
@@ -162,6 +170,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
         .map((r) => [String(r.url), String(r.excerpt)]),
     )
     cached.shared = sharedPosts(posts, cached.discovery.groups)
+    if (!record) return cached
     // Keep live lookups for older groups available to the map while avoiding
     // repeated copies of unrelated bylines in every archived minute.
     const locationsAtCapture = Object.fromEntries(
@@ -175,6 +184,10 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     archive: history.archive,
     indexNow: () => updateIndex(Date.now(), true),
     refresh,
+    refreshFeeds,
+    refreshRegional,
+    updateIndex,
+    stopRegional: regionalNews.stop,
     snapshot,
     async close() {
       await Promise.allSettled(pending.values())
