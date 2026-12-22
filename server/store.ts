@@ -1,6 +1,6 @@
 import { sourceHealth } from './source-health.ts'
 import { regional } from './regional.ts'
-import { eventLedger } from './event-ledger.ts'
+import { eventHistory, eventLedger } from './event-ledger.ts'
 import { locate } from './events.ts'
 import { places } from './places.ts'
 import { summarize, sections, communities } from '../src/communities.ts'
@@ -185,6 +185,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
   }
   return {
     healthy: () => Boolean(db.prepare('SELECT 1 FROM feeds LIMIT 1').get()),
+    evolution: (event: string, at: number) => eventHistory(db, event, at),
     archive: history.archive,
     selectHistory: history.select,
     historyPayloads: history.payloads,

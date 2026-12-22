@@ -6,6 +6,7 @@ import type { Snapshot, Conversation } from './topics.ts'
 import type { Signal } from './emerging.ts'
 import { Button, Chip, Link } from './UI.tsx'
 import './visit.css'
+import { EvolutionButton } from './EvolutionPanel.tsx'
 
 const key = 'fesm-visit-v1'
 const stamp = new Intl.DateTimeFormat(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })
@@ -118,6 +119,7 @@ export function VisitPanel({visit, openStory, explore}: {
               {item.status !== 'New' && item.added > 0 && ' (+' + item.added + ')'}
               {!!item.spread.length && ' · Now includes ' + item.spread.map(name).join(', ')}</p>
             <Link href={item.lead.url}>{item.lead.source} ↗</Link> · {stamp.format(item.lead.published)}
+            <EvolutionButton report={item.lead} before={() => dialog.current?.close()}/>
           </article>)}
           {list.length > limit && <Button onClick={() => more(limit+8)}>Show more</Button>}
         </>}

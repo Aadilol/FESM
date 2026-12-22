@@ -18,7 +18,7 @@ export function api(store: ReturnType<typeof openStore>, refreshOnRequest = fals
   let refreshing: Promise<void> | undefined
   return async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const path = req.url?.split('?', 1)[0]
-    if (path !== '/api/pulse' && path !== '/api/history') return next()
+    if (path !== '/api/pulse' && path !== '/api/history' && path !== '/api/evolution') return next()
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     if (req.method !== 'GET') {
@@ -26,6 +26,18 @@ export function api(store: ReturnType<typeof openStore>, refreshOnRequest = fals
       return
     }
     try {
+      if (path === '/api/evolution') {
+        const params = new URL(req.url!, 'http://localhost').searchParams
+        const event = params.get('event') ?? ''
+        const at = Number(params.get('at'))
+        if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(event) ||
+            !Number.isSafeInteger(at) || at <= 0 || at > Date.now()) {
+          res.writeHead(400).end('{"error":"Invalid event or time"}')
+          return
+        }
+        res.end(JSON.stringify(store.evolution(event, at)))
+        return
+      }
       let response
       if (path === '/api/history') {
         const params = new URL(req.url!, 'http://localhost').searchParams

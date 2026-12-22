@@ -1,5 +1,11 @@
 # FESM — Four Eyes See More (Than Two)
 
+## Story evolution
+
+Open Story evolution from a geographic news detail or a news update in Since your last visit. The timeline uses publisher headlines and linked evidence. Reports are ordered by publication time, with separate collection times for rewind. A new event country, a third publisher or a distinct headline at least two hours after the preceding milestone begins a step. This describes coverage, including syndicated reports, and cannot establish causality or verify claims.
+
+The on-demand endpoint `/api/evolution?event=<event UUID>&at=<Unix milliseconds>` reads up to 30 days of retained evidence. Both observation and publication times must be within the selected cutoff. Current inferred event membership is applied retrospectively. Globe jumps require a matching regional report and a snapshot within 30 minutes after observation in the loaded time range. Static exports omit this live lookup.
+
 ## Since your last visit
 
 Open the newspaper control beside the timeline range on the live Globe or Daily Briefing. A first visit records a comparison point in this browser. Reloading or returning after 15 minutes in a hidden tab begins a new visit. Mark all caught up resets the current comparison. Static exports and historical playback do not advance it.

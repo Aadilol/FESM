@@ -5,6 +5,13 @@ import { newsByCountry, reportKey, type NewsReport } from '../src/news.ts'
 const day = 86400000
 type Entry = { url: string; event: string; start: number; observed: number }
 
+export function eventHistory(db: DatabaseSync, event: string, at: number, now = Date.now()) {
+  // Both clocks matter. A backdated article must not appear before FESM collected it.
+  return db.prepare(`SELECT url, title, source, country AS code, published, observed
+    FROM event_reports WHERE event=? AND observed BETWEEN ? AND ? AND published<=?
+    ORDER BY observed,published,url`).all(event, now - 30 * day, at, at)
+}
+
 // Each row is an observation, independent of the headline currently leading a card.
 // Only the collector assigns identities. API readers can open a fresh database before it runs.
 export function eventLedger(db: DatabaseSync, writer: boolean) {

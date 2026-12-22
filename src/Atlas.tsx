@@ -4,7 +4,8 @@ import { analyze } from './brief.ts'
 import { useFeedback } from './feedback.ts'
 import { SourceHealth } from './SourceHealth.tsx'
 import { summarizeHealth } from './health.ts'
-import { newsByCountry } from './news.ts'
+import { newsByCountry, reportKey, type NewsReport } from './news.ts'
+import { EvolutionContext, EvolutionPanel } from './EvolutionPanel.tsx'
 import { Geographic } from './Geographic.tsx'
 import { type Origin, origins, profileOrigins, countries, rad, earthCenter } from './geography.ts'
 import { tree } from './treemap.ts'
@@ -76,6 +77,7 @@ export default function Atlas() {
   const [viewHidden,hideView]=useState(false)
   const [folded, fold] = useState(false)
   const [headline, setHeadline] = useState('')
+  const [evolution, showEvolution] = useState<{report:NewsReport; at:number}>()
   const [country, updateCountry] = useState(-1)
   const [city, setCity] = useState<{ name: string; point: [number, number] }>()
   function setCountry(id: number, target?: typeof city) {
@@ -157,6 +159,8 @@ export default function Atlas() {
   const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
   const { clusters, discovery, asOf } = data
   const geographic = earthMode && tab === 'Globe'
+  const eventReports = useMemo(() => new Map(evolution
+    ? pulse.data.news?.map(r => [reportKey(r.url),r] as const) : []),[evolution,pulse.data.news])
   const news = useMemo(
     () =>
       geographic && showNews
@@ -432,6 +436,22 @@ export default function Atlas() {
   function changeTab(mode: string) {
     pick(mode === 'Discover' ? (tour[0]?.id ?? -1) : -1, undefined, mode)
   }
+  function focusReport(code:string,url:string,time?:number) {
+    changeTab('Globe')
+    setEarth(true)
+    setNews(true)
+    setSection('All news')
+    setHighOnly(false)
+    setLocalOnly(false)
+    setCrossOnly(false)
+    fold(false)
+    setCountry(countries.findIndex(c => c.code === code))
+    setHeadline(url)
+    if (time) {
+      setLive(false)
+      m.jump(time)
+    } else m.changeRange(168)
+  }
   function next(random: boolean, dir = 1) {
     const choices = tour.filter((t) => t.id !== selected)
     const next = random
@@ -526,7 +546,7 @@ export default function Atlas() {
   }, [tab, w])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (document.querySelector('.visit-sheet[open]')) return
+      if (document.querySelector('.visit-sheet[open],.evolution[open]')) return
       if (trace) return
       if (e.key === 'Escape' && document.querySelector(':popover-open')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -744,6 +764,7 @@ export default function Atlas() {
   )
   return (
     <ShareContext.Provider value={{ hours: m.hours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
+    <EvolutionContext.Provider value={report => {m.pause(); showEvolution({report,at:asOf})}}>
     <main
       data-dark={dark}
       data-paused={paused || !live}
@@ -934,19 +955,7 @@ export default function Atlas() {
       </header>
       <div className="bar-title">
         {live && !trace && !offline && !pulse.error && (tab === 'Globe' || tab === 'Briefing') &&
-          <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={(code,url) => {
-            changeTab('Globe')
-            setEarth(true)
-            setNews(true)
-            setSection('All news')
-            setHighOnly(false)
-            setLocalOnly(false)
-            setCrossOnly(false)
-            m.changeRange(168)
-            fold(false)
-            setCountry(countries.findIndex(c => c.code === code))
-            setHeadline(url)
-          }}/>}
+          <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={focusReport}/>}
         <span className="prose">Timeline · Showing: past {m.hours === 168 ? '7d' : m.hours + 'h'}</span>
         <Help view={news ? 'News' : geographic ? 'Geographic' : tab} />
       </div>
@@ -1665,7 +1674,21 @@ export default function Atlas() {
               ))}
         </section>
       )}
+      {evolution && <EvolutionPanel {...evolution} close={() => showEvolution(undefined)}
+        frameFor={point => {
+          if (m.loading || m.error) return
+          const r = eventReports.get(point.url)
+          if (!r) return
+          const frame = m.frames.find(f => f.asOf >= point.observed && f.asOf <= evolution.at)
+          if (frame && frame.asOf - point.observed <= 30 * 60000 &&
+              frame.asOf - r.published <= m.hours * 3600000) return frame.asOf
+        }}
+        rewind={(point,time) => {
+          const r = eventReports.get(point.url)
+          if (r) focusReport(r.code,r.url,time)
+        }}/>}
     </main>
+    </EvolutionContext.Provider>
     </ShareContext.Provider>
   )
 }

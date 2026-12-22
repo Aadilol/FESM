@@ -1,4 +1,5 @@
 import { Share } from './Share.tsx'
+import { EvolutionButton } from './EvolutionPanel.tsx'
 import { CountryBrief } from './CountryBrief.tsx'
 import { countryBrief } from './countryBrief.ts'
 import { Media } from './Card.tsx'
@@ -160,7 +161,7 @@ export function CountryNews({
   useEffect(() => {
     if (!reading) return
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.settings,.search,details[open]')) {
+      if (e.key === 'Escape' && !document.querySelector('.settings,.search,details[open],dialog[open]')) {
         e.stopPropagation()
         close()
       }
@@ -532,6 +533,7 @@ function Report({ story, main }: { story: EventStory; main: boolean }) {
         {lead.local ? ' · Local' : ''} ↗
       </Link>
       <Share title={lead.title} story={lead.url} country={lead.code} />
+      <EvolutionButton report={lead}/>
       {story.shared && (
         <Disclosure title={'Cross-border · ' + story.shared.codes.length + ' countries'}>
           <p>

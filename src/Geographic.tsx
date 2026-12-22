@@ -230,7 +230,7 @@ export function Geographic({
       </div>
       {news ? (
         <CountryNews
-          key={country}
+            key={country + ':' + headline}
           latest={latest}
           sort={sort}
           inView={inView}
