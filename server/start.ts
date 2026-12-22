@@ -6,7 +6,8 @@ import { runtime } from './runtime.ts'
 import { openReader } from './store.ts'
 
 const address = settings(process.env)
-const files = loadSite(resolve(import.meta.dirname, '../dist'))
+const localStage = runtime.environment === 'staging' && process.env.FESM_LOCAL_STAGE === '1'
+const files = loadSite(resolve(import.meta.dirname, localStage ? '../dist-staging' : '../dist'))
 const store = openReader()
 const server = webServer(store, files)
 observe(server)

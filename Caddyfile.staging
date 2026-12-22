@@ -1,0 +1,10 @@
+{$FESM_DOMAIN} {
+    encode zstd gzip
+    header X-Robots-Tag "noindex, nofollow, noarchive"
+    basic_auth {
+        preview {$FESM_STAGE_HASH}
+    }
+    reverse_proxy app:8080 {
+        header_up X-FESM-Client {remote_host}
+    }
+}

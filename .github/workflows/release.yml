@@ -1,0 +1,110 @@
+name: FESM release
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      staging_run:
+        description: Successful main staging run ID to promote to production
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Test compiled staging server
+        run: |
+          FESM_ENV=staging node server/start.ts &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/healthz
+          node scripts/smoke.mjs
+      - name: Validate deployment
+        run: |
+          bash test/release.sh
+          for target in staging production; do
+            FESM_ENV="$target" FESM_DOMAIN=localhost docker compose config --quiet
+          done
+          docker build -t "fesm:$GITHUB_SHA" .
+      - if: github.event_name == 'push'
+        run: docker save "fesm:$GITHUB_SHA" | gzip -1 > image.tar.gz
+        shell: bash
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fesm-${{ github.sha }}
+          path: image.tar.gz
+          retention-days: 7
+          compression-level: 0
+
+  deploy:
+    needs: check
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && needs.check.result == 'success') ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ github.event_name == 'push' && 'staging' || 'production' }}
+    concurrency:
+      group: deploy-${{ github.event_name }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ github.event_name == 'push' && 'staging' || 'production' }}
+      RUN: ${{ inputs.staging_run || github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify promotion and current main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          if [[ "$TARGET" == production ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" |
+              jq -e --arg sha "$GITHUB_SHA" '.path == ".github/workflows/release.yml" and
+                .event == "push" and .head_branch == "main" and .head_sha == $sha and .conclusion == "success"'
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: fesm-${{ github.sha }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN }}
+      - name: Install and verify release
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USERNAME: ${{ secrets.DEPLOY_USER }}
+          PRIVATE_KEY: ${{ secrets.DEPLOY_KEY }}
+          HOST_KEYS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          umask 077
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST_KEYS" > "$RUNNER_TEMP/hosts"
+          trap 'rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/hosts"' EXIT
+          tar cf - compose.yaml Caddyfile.production Caddyfile.staging scripts/release.sh image.tar.gz |
+            ssh -i "$RUNNER_TEMP/key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$RUNNER_TEMP/hosts" -o ServerAliveInterval=30 "$USERNAME@$HOST" \
+              "set -eu; umask 077; cd ~/fesm/$TARGET; test -f host.env; cd \$(mktemp -d release.XXXXXXXX); tar xf -; bash scripts/release.sh $TARGET $GITHUB_SHA"

@@ -2,6 +2,8 @@
 
 ## Development and releases
 
+See [Staging and automated deployment](DEPLOYMENT.md) for the compiled local preview, GitHub Actions, host setup and rollback.
+
 Use Node 24 and run `npm ci` from the repository root. Run `npm run environment` to inspect the current storage paths without creating any files.
 
 | Runtime | Local command | Storage relative to the checkout |
