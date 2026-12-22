@@ -60,6 +60,15 @@ Validate with `docker compose -p fesm config --quiet` and build with `docker com
 
 Keep the project name fixed across releases to reuse the news and certificate volumes. The first production volume starts empty. Never use down -v on that project unless intentionally deleting its data. Take a verified backup before updates. Allow 190 seconds for shutdown to drain requests and finish pending work. Use a different host or isolated stack and storage for staging.
 
+## Monitoring
+
+Select the header status or Settings → Source health. Filter by primary or regional feed, search by name, or select Issues to see failures and overdue checks first. Counts represent stored posts over seven days before ranking. A successful fetch can return zero relevant posts. The view shows current source status even while exploring history. Offline exports show the saved state.
+
+- Live means every configured feed has succeeded and none are overdue. Partial includes pending feeds. A failed feed keeps its previous successful timestamp. A check is overdue 150 seconds after its due time.
+- Delayed means the production collector lease is missing or expired, its last cycle is at least 150 seconds old, or all successful fetches are over ten minutes old. Cached indicates connection failure or no current feed with outstanding issues. Development uses on-demand collection and omits lease checks.
+- Run `npm run monitor` in the selected environment. In Compose use `docker compose -p fesm exec backup node server/backup-cli.ts monitor`. The report exits with code 1 for warnings. Check the backup service logs for reports every five minutes. Each includes database growth since the previous sample, WAL size, free space and timestamps in Unix milliseconds. Low space means less than 1 GiB or twice the database size. Other warnings cover a timeline over five minutes old, topic index over ten minutes old or scheduled backup over 25 hours old.
+- The compiled app logs per-minute API totals, mean and peak response time, HTTP 5xx errors, rate limits, aborted requests, CPU time, uptime and resident memory. Inspect both streams with `docker compose -p fesm logs --tail 100 app backup`. These metrics remain local. No external alerts or uptime service are configured. The public /healthz endpoint still checks database readability only.
+
 ## Backups and recovery
 
 See [the recovery runbook](RECOVERY.md) for scheduling, verification, retention, restoration and rollback.

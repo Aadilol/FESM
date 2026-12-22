@@ -149,6 +149,7 @@ export function parseRegional(source: string, body: string, now: number) {
 }
 export function regional(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS regional_reports(url TEXT PRIMARY KEY,source TEXT,title TEXT,summary TEXT,published INTEGER,seen INTEGER);
+ CREATE TABLE IF NOT EXISTS regional_errors(source TEXT PRIMARY KEY, error TEXT);
  CREATE TABLE IF NOT EXISTS regional_status(source TEXT PRIMARY KEY,due INTEGER,success INTEGER);`)
   if (!db.prepare("SELECT 1 FROM pragma_table_info('regional_reports') WHERE name='image'").get()) {
     db.exec('ALTER TABLE regional_reports ADD COLUMN image TEXT; UPDATE regional_status SET due=0')
@@ -159,6 +160,8 @@ export function regional(db: DatabaseSync) {
   const save = db.prepare(
     'INSERT INTO regional_reports(url,source,title,summary,published,seen,image) VALUES(?,?,?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET image=excluded.image WHERE excluded.image IS NOT NULL AND regional_reports.source=excluded.source',
   )
+  const failed = db.prepare('INSERT OR REPLACE INTO regional_errors VALUES(?,?)')
+  const recovered = db.prepare('DELETE FROM regional_errors WHERE source=?')
   const done = db.prepare('UPDATE regional_status SET success=?,due=? WHERE source=?')
   let stopped = false
   let pending: Promise<void> | undefined
@@ -178,9 +181,13 @@ export function regional(db: DatabaseSync) {
           const reports = parseRegional(source, await boundedText(res, 4000000), now)
           for (const p of reports)
             save.run(p.url, source, p.title, p.summary, p.published, Date.now(), p.image ?? null)
-          done.run(now, now + (editions[source] ? 1800000 : 900000), source)
+          recovered.run(source)
+          done.run(Date.now(), now + (editions[source] ? 1800000 : 900000), source)
         } catch (e) {
-          console.warn(source, 'news unavailable', String(e).slice(0, 80))
+          const reason = e instanceof Error && /^HTTP [0-9]{3}$/.test(e.message) ? e.message
+            : e instanceof Error && e.name === 'TimeoutError' ? 'Timed out' : 'Feed unavailable'
+          failed.run(source, reason)
+          console.warn(source, reason)
         }
       }
     }

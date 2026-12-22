@@ -1,3 +1,4 @@
+import { observe } from './observe.ts'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { settings, loadSite, webServer } from './http.ts'
@@ -8,6 +9,7 @@ const address = settings(process.env)
 const files = loadSite(resolve(import.meta.dirname, '../dist'))
 const store = openReader()
 const server = webServer(store, files)
+observe(server)
 try {
   server.listen(address)
   await once(server, 'listening')

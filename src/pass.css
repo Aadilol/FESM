@@ -1454,3 +1454,13 @@ main header .word {
     white-space: nowrap;
   }
 }
+
+main .sheet[data-health=true] { width: min(424px, 100%); }
+.source-health h2 { margin: 0 0 var(--cell); font: 600 22px var(--sans); }
+.source-health input { width: 100%; background: var(--paper); color: var(--ink); border: 1px solid var(--line); padding: var(--cell); min-height: 40px; }
+main .sheet .source-health button { min-height: 40px; padding: 0 var(--cell); }
+main .sheet .source-health button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.source-health article { padding: calc(2 * var(--cell)) 0; border-top: 1px solid var(--line); font: 15px var(--sans); }
+.source-health article span { display:inline-block; margin-left:var(--cell); font:12px var(--mono); }
+
+main .state[data-current=false]::before { animation: none; background: transparent; outline: 1px solid currentColor; }

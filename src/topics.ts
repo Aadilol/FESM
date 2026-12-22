@@ -77,6 +77,7 @@ export interface FeedStatus {
   count: number
 }
 export interface Snapshot {
+  health?: import('./health.ts').Health
   news?: import('./news.ts').NewsReport[]
   locations?: Record<string, { code: string; basis: string }>
   countries?: Record<string, string>

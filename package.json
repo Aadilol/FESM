@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "monitor": "node --env-file-if-exists=.env.server server/backup-cli.ts monitor",
     "backup": "node --env-file-if-exists=.env.server server/backup-cli.ts save",
     "backup:list": "node --env-file-if-exists=.env.server server/backup-cli.ts list",
     "backup:verify": "node --env-file-if-exists=.env.server server/backup-cli.ts verify",

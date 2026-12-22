@@ -1,3 +1,5 @@
+import { SourceHealth } from './SourceHealth.tsx'
+import { summarizeHealth } from './health.ts'
 import { newsByCountry } from './news.ts'
 import { Geographic } from './Geographic.tsx'
 import { type Origin, origins, profileOrigins, countries, rad, earthCenter } from './geography.ts'
@@ -54,6 +56,7 @@ export default function Atlas() {
     [w, h] = size
   const [dark, setDark] = useState(false),
     [settings, setSettings] = useState(false),
+    [healthOpen, showHealth] = useState(false),
     [search, setSearch] = useState(false),
     [query, filter] = useState('')
   const [profilesOnly, setProfilesOnly] = useState(false)
@@ -131,6 +134,7 @@ export default function Atlas() {
   const pulse = usePulse(!!trace),
     m = useTimeMachine(live && !trace),
     data = live ? pulse.data : (m.moment ?? pulse.data)
+  const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
   const { clusters, discovery, asOf } = data
   const geographic = earthMode && tab === 'Globe'
   const news = useMemo(
@@ -760,24 +764,20 @@ export default function Atlas() {
         <div className="tools">
           <button
             className="state"
+            title="Source health"
+            aria-expanded={settings && healthOpen}
+            data-current={live && !offline && !pulse.error && sourceLabel.startsWith('Live')}
             onClick={() => {
               setSearch(false)
-              setSettings(!settings)
+              showHealth(true)
+              setSettings(!settings || !healthOpen)
             }}
           >
             {!live
               ? 'History'
               : offline
                 ? 'Snapshot'
-                : pulse.error
-                  ? 'Cached'
-                  : !pulse.ready
-                    ? 'Syncing'
-                    : pulse.data.feeds.every((f) => f.error)
-                      ? 'Cached'
-                      : pulse.data.feeds.some((f) => f.error)
-                        ? 'Live · partial'
-                        : 'Live'}
+                : pulse.error ? 'Cached' : sourceLabel}
           </button>
           {!live && (
             <Button
@@ -809,8 +809,9 @@ export default function Atlas() {
           <button
             aria-label="Settings"
             onClick={() => {
+              showHealth(false)
               setSearch(false)
-              setSettings(!settings)
+              setSettings(!settings || healthOpen)
             }}
           >
             <svg width="24" height="24" viewBox="0 0 24 24">
@@ -1404,10 +1405,11 @@ export default function Atlas() {
         }}
       />
       {settings && (
-        <section className="sheet">
+        <section className="sheet" data-health={healthOpen}>
           <button autoFocus onClick={() => setSettings(false)}>
             Close ×
           </button>
+          {healthOpen ? <SourceHealth data={pulse.data} error={pulse.error} refresh={pulse.refresh} /> : <>
           <button onClick={() => setDark(!dark)}>{dark ? 'Light' : 'Dark'} paper</button>
           <button onClick={() => pause(!paused)}>{paused ? 'Resume' : 'Pause'} motion</button>
           <button onClick={() => showPaths(!paths)}>Spread particles {paths ? 'on' : 'off'}</button>
@@ -1473,14 +1475,9 @@ export default function Atlas() {
                 ))}
             </Disclosure>
           )}
-          <Disclosure title="Feed status">
-            {pulse.data.feeds.map((f) => (
-              <p key={f.name}>
-                {f.name} · {f.error ?? f.count + ' posts'}
-              </p>
-            ))}
-          </Disclosure>
+          <button onClick={() => showHealth(true)}>Source health</button>
           <button onClick={pulse.refresh}>Refresh feeds</button>
+          </>}
         </section>
       )}
       {search && (

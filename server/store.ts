@@ -1,3 +1,4 @@
+import { sourceHealth } from './source-health.ts'
 import { regional } from './regional.ts'
 import { locate } from './events.ts'
 import { places } from './places.ts'
@@ -152,6 +153,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
       })
     }
     cached = {
+      health: sourceHealth(db, now, !record),
       news: reports,
       coverage,
       media,
@@ -176,7 +178,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     const locationsAtCapture = Object.fromEntries(
       Object.entries(cached.locations).filter(([key, entry]) => entry.code || urls.has(key.slice(5))),
     )
-    history.record({ ...cached, locations: locationsAtCapture, news: undefined, media: undefined })
+    history.record({ ...cached, health: undefined, locations: locationsAtCapture, news: undefined, media: undefined })
     return cached
   }
   return {
