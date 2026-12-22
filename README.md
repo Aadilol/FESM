@@ -1,5 +1,28 @@
 # FESM — Four Eyes See More (Than Two)
 
+## Development and releases
+
+Use Node 24 and run `npm ci` from the repository root. Run `npm run environment` to inspect the current storage paths without creating any files.
+
+| Runtime | Local command | Storage relative to the checkout |
+| --- | --- | --- |
+| Development (default) | `npm run dev` on 5173 | `.murmur/` (existing history) |
+| Local staging | `npm run dev:staging` on 5174 | `.murmur-staging/` (initially empty) |
+| Production | Reserved for the production service | `.murmur-production/` |
+
+Each directory owns its SQLite database, journal files and model cache. The first semantic run in a new environment may download the model. The staging command sets FESM_ENV only for its own process and children. For separate collection commands, set the process variable explicitly in a dedicated PowerShell terminal.
+
+```powershell
+$env:FESM_ENV = 'staging'
+npm run environment
+npm run collect
+Remove-Item Env:FESM_ENV
+```
+
+Use only `development`, `staging` or `production`. Set FESM_ENV in the shell or service configuration, independently of NODE_ENV, Vite modes and .env files. Vite and standalone exports refuse production data. Build output in dist is shared within a checkout. Use separate deployments and persistent volumes for hosted environments. Never mount production data into a development or staging process. Local staging exercises data isolation and still runs Vite.
+
+The tag `mvp-baseline` records the original code before environment separation. Start changes on `codex/<feature>` branches from main. Run `npm test` and `npm run build`, check local staging, then merge reviewed changes to main. Tag each shipped revision and record the database version alongside it. Git tracks code only. Reverting a commit does not restore the database. Keep independent database backups and push code to a private remote once one is configured.
+
 FESM opens on Globe. On desktop, up to six cards follow the visible regions. FESM maps recent public posts onto a rotating globe. A local Node server samples 21 feeds and saves short publisher excerpts, titles, tags, timestamps, source names and public URLs in SQLite. The browser receives topic counts, hourly activity and linked samples. The database stays on this machine. Geographic lookups send public account handles to DEV or GitHub. Opening a story visits the original site.
 
 ## Country news

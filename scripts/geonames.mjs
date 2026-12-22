@@ -1,9 +1,10 @@
 // Derived from GeoNames cities15000 (CC BY 4.0). Keep country matches only.
+import { runtime } from '../server/runtime.ts'
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, existsSync, mkdirSync } from 'node:fs'
-const file = '.murmur/cities15000.zip'
+const file = runtime.directory + '/cities15000.zip'
 if (!existsSync(file) || process.argv.includes('--update')) {
-  mkdirSync('.murmur', { recursive: true })
+  mkdirSync(runtime.directory, { recursive: true })
   const r = await fetch('https://download.geonames.org/export/dump/cities15000.zip')
   if (!r.ok) throw Error('GeoNames download failed')
   writeFileSync(file, Buffer.from(await r.arrayBuffer()))

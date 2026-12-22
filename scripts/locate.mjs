@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite'
+import { openDatabase } from '../server/runtime.ts'
 import { openStore } from '../server/store.ts'
 import { places } from '../server/places.ts'
 import { unpack } from '../src/history.ts'
@@ -7,7 +7,7 @@ const s = openStore()
 const data = s.snapshot()
 const frames = unpack(s.archive(24, data.asOf))
 await s.close()
-const db = new DatabaseSync('.murmur/pulse.sqlite')
+const db = openDatabase()
 const cache = places(db)
 const unknown = origins(data, frames).get(0) ?? []
 console.log('Unmapped', unknown.length)

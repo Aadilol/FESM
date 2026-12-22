@@ -1,3 +1,4 @@
+import { runtime } from './runtime.ts'
 import { balancedSample } from './sample.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Post } from './feeds.ts'
@@ -32,7 +33,7 @@ export async function vectorsFor(db: DatabaseSync, now: number, hours = 24) {
   if (missing.length) {
     const embed = await pipeline('feature-extraction', model, {
       dtype: 'q8',
-      cache_dir: '.murmur/models',
+      cache_dir: runtime.models,
       session_options: { intraOpNumThreads: 2, interOpNumThreads: 1 },
     })
     missing.sort((a, b) => a.title.length - b.title.length)

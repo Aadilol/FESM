@@ -1,3 +1,4 @@
+import { runtime } from '../server/runtime.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -94,7 +95,7 @@ test('the last successful result remains available during a short outage but exp
 test(
   'local MiniLM identifies paraphrases, ignores a distractor, and reuses persisted vectors',
   {
-    skip: !existsSync('.murmur/models/Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx'),
+    skip: !existsSync(runtime.models + '/Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx'),
   },
   async () => {
     const { vectorsFor } = await import('../server/embeddings.ts')

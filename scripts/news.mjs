@@ -1,8 +1,6 @@
-import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
+import { openDatabase } from '../server/runtime.ts'
 import { regional } from '../server/regional.ts'
-mkdirSync('.murmur', { recursive: true })
-const db = new DatabaseSync('.murmur/pulse.sqlite')
+const db = openDatabase()
 db.exec('PRAGMA busy_timeout=5000')
 const panel = regional(db)
 await panel.refresh()

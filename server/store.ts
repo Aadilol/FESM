@@ -3,8 +3,8 @@ import { locate } from './events.ts'
 import { places } from './places.ts'
 import { summarize, sections, communities } from '../src/communities.ts'
 import { sharedPosts } from '../src/origin.ts'
-import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
+import type { DatabaseSync } from 'node:sqlite'
+import { openDatabase } from './runtime.ts'
 import { platforms, type Platform, type Snapshot, type FeedStatus } from '../src/topics.ts'
 import { fetchFeed, FeedError, intervals, type Post } from './feeds.ts'
 import { rank, retention, classify, uniquePosts } from './ranking.ts'
@@ -12,8 +12,7 @@ import { schedule } from './schedule.ts'
 import { openHistory } from './history.ts'
 
 export function openStore(semantic = false) {
-  mkdirSync('.murmur', { recursive: true })
-  return createStore(new DatabaseSync('.murmur/pulse.sqlite'), fetchFeed, semantic)
+  return createStore(openDatabase(), fetchFeed, semantic)
 }
 
 export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false) {

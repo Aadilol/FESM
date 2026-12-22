@@ -1,13 +1,13 @@
 import { sections } from '../src/communities.ts'
 import { background } from './background.ts'
-import { DatabaseSync } from 'node:sqlite'
+import { openDatabase } from './runtime.ts'
 import { discover } from './discovery.ts'
 import { vectorsFor } from './embeddings.ts'
 import { needsBackfill, backfill } from './backfill.ts'
 import { HOUR } from './ranking.ts'
 import type { Discovery } from '../src/topics.ts'
 
-const db = new DatabaseSync('.murmur/pulse.sqlite')
+const db = openDatabase()
 db.exec('PRAGMA busy_timeout=4000')
 const now = Date.now()
 try {

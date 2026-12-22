@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "environment": "node scripts/environment.mjs",
+    "dev:staging": "node scripts/staging.mjs",
     "dev": "vite --host 127.0.0.1",
     "collect": "node scripts/collect.mjs",
     "discover": "node scripts/discover.mjs",

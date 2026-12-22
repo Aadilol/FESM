@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
 
+import { requireLocalRuntime } from '../server/runtime.ts'
 import { openStore } from '../server/store.ts'
 
+requireLocalRuntime()
 const store = openStore()
 const snapshot = store.snapshot()
 const archive = JSON.stringify(store.archive(720, snapshot.asOf, true)).replaceAll('<', '\\u003c')

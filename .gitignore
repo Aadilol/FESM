@@ -3,3 +3,13 @@ dist/
 *.log
 .env*
 .murmur/
+.murmur-*/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.db-*
+*.pem
+*.key
+*.pfx
+backups/
