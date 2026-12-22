@@ -60,6 +60,19 @@ export function unpack(archive: Archive): Moment[] {
   }))
 }
 
+// Each patch has its own story dictionary. Decode before combining with older frames.
+export function mergeArchive(previous: Moment[], archive: Archive & { order?: number[] }) {
+  const added = unpack(archive)
+  if (!archive.order) return added
+  const byTime = new Map(previous.map(frame => [frame.asOf, frame]))
+  for (const frame of added) byTime.set(frame.asOf, frame)
+  return archive.order.map(time => {
+    const frame = byTime.get(time)
+    if (!frame) throw Error('Incomplete history update')
+    return frame
+  })
+}
+
 // Snap backward. An event must not appear before the instant it was captured.
 export function frameAt(frames: Moment[], at: number) {
   let lo = 0,

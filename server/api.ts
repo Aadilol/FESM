@@ -1,10 +1,22 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
 import { ranges, type RangeHours } from '../src/history.ts'
+import { responseCache } from './cache.ts'
 import type { openStore } from './store.ts'
 
+const inflate = promisify(gunzip)
+
+function acceptsGzip(header = '') {
+  const encodings = header.toLowerCase().split(',').map(value => value.trim().split(/\s*;\s*/))
+  const match = encodings.find(([name]) => name === 'gzip') ?? encodings.find(([name]) => name === '*')
+  return !!match && (!match[1] || Number(match[1].split('=')[1]) > 0)
+}
+
 export function api(store: ReturnType<typeof openStore>, refreshOnRequest = false) {
+  const cache = responseCache(store)
   let refreshing: Promise<void> | undefined
-  return function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
+  return async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const path = req.url?.split('?', 1)[0]
     if (path !== '/api/pulse' && path !== '/api/history') return next()
     res.setHeader('Cache-Control', 'no-store')
@@ -14,21 +26,43 @@ export function api(store: ReturnType<typeof openStore>, refreshOnRequest = fals
       return
     }
     try {
+      let response
       if (path === '/api/history') {
-        const hours = Number(new URL(req.url!, 'http://localhost').searchParams.get('hours') ?? 24) as RangeHours
+        const params = new URL(req.url!, 'http://localhost').searchParams
+        const hours = Number(params.get('hours') ?? 24) as RangeHours
         if (!ranges.includes(hours)) {
           res.writeHead(400).end('{"error":"Invalid history range"}')
           return
         }
-        res.end(JSON.stringify(store.archive(hours, store.snapshot().asOf)))
+        const result = cache.history(hours, params.get('base'))
+        res.setHeader('X-FESM-Version', result.version)
+        if (!result.response) {
+          res.writeHead(204).end()
+          return
+        }
+        response = result.response
       } else {
         if (refreshOnRequest) {
           refreshing ??= store.refresh()
             .catch((error) => console.warn('Refresh failed', error))
             .finally(() => { refreshing = undefined })
         }
-        res.end(JSON.stringify(store.snapshot()))
+        response = cache.pulse()
       }
+      const etag = 'W/"' + response.tag + '"'
+      const compressed = await response.bytes
+      const gzip = acceptsGzip(req.headers['accept-encoding'])
+      res.setHeader('Vary', 'Accept-Encoding')
+      res.setHeader('Cache-Control', 'private, no-cache')
+      res.setHeader('ETag', etag)
+      if (req.headers['if-none-match']?.split(',').some(v => ['*', etag, etag.slice(2)].includes(v.trim()))) {
+        res.writeHead(304).end()
+        return
+      }
+      const bytes = gzip ? compressed : await inflate(compressed)
+      if (gzip) res.setHeader('Content-Encoding', 'gzip')
+      res.setHeader('Content-Length', bytes.length)
+      res.end(bytes)
     } catch (error) {
       console.error('API request failed', path, error)
       res.writeHead(503).end('{"error":"Data unavailable"}')

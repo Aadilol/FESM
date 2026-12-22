@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { topics, type Snapshot } from './topics.ts'
 
 const embedded = document.getElementById('snapshot')?.textContent
@@ -19,25 +19,40 @@ const empty: Snapshot = {
   })),
 }
 
+function subscribeVisible(change: () => void) {
+  document.addEventListener('visibilitychange', change)
+  return () => document.removeEventListener('visibilitychange', change)
+}
+
+export function useVisible() {
+  return useSyncExternalStore(subscribeVisible, () => !document.hidden)
+}
+
 export function usePulse(paused: boolean) {
+  const visible = useVisible()
+  const cached = useRef<{ tag: string | null; data: Snapshot } | null>(null)
   const [data, setData] = useState<Snapshot>(() => saved ?? empty)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState(offline)
   useEffect(() => {
-    if (offline || (paused && loaded)) return
+    if (!visible || offline || (paused && loaded)) return
     const abort = new AbortController()
     let timer: number
     async function poll() {
-      let delay = 30000
+      let delay = 60000
       try {
+        const previous = cached.current
         const res = await fetch('/api/pulse', {
+          cache: 'no-store',
+          headers: previous?.tag ? { 'If-None-Match': previous.tag } : {},
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]),
         })
-        if (!res.ok) throw Error()
-        const next: Snapshot = await res.json()
+        if (!res.ok && res.status !== 304) throw Error()
+        const next: Snapshot = res.status === 304 ? previous!.data : await res.json()
         if (next.clusters.length !== topics.length) throw Error()
         if (abort.signal.aborted) return
+        if (res.status !== 304) cached.current = { tag: res.headers.get('etag'), data: next }
         setData(next)
         setError(false)
         const initializing = next.feeds.some((f) => !f.lastSuccess && !f.error)
@@ -49,6 +64,7 @@ export function usePulse(paused: boolean) {
         else setLoaded(true)
       } catch {
         if (abort.signal.aborted) return
+        delay = 15000
         setError(true)
       }
       timer = window.setTimeout(poll, delay)
@@ -58,7 +74,7 @@ export function usePulse(paused: boolean) {
       abort.abort()
       window.clearTimeout(timer)
     }
-  }, [paused && loaded, attempt])
+  }, [paused && loaded, attempt, visible])
   const ready = data.clusters.some((c) => c.count)
   return {
     data,

@@ -182,6 +182,8 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
   return {
     healthy: () => Boolean(db.prepare('SELECT 1 FROM feeds LIMIT 1').get()),
     archive: history.archive,
+    selectHistory: history.select,
+    historyPayloads: history.payloads,
     indexNow: () => updateIndex(Date.now(), true),
     refresh,
     refreshFeeds,

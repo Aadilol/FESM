@@ -110,9 +110,21 @@ Open **Compare**. Pick any two groups to compare the share of their sampled post
 
 Bluesky samples Discover and Mastodon samples trending public posts on mastodon.social. Both filter for English and skip labeled or sensitive posts where flagged. YouTube samples BBC News and Veritasium. Feed timestamps can represent publication, submission or upload. Source selection, volume and publication cadence affect all comparisons.
 
+## API response caching
+
+The Node server shares gzip-compressed responses within one process. Clients can send If-None-Match with a returned ETag for a bodyless 304. Plain JSON remains available without gzip. Live responses reuse the store snapshot (normally up to 15 seconds) and check for discovery changes at most once every two seconds.
+
+For history, start with GET /api/history?hours=24. Keep the X-FESM-Version response header alongside the decoded frames for that range. Repeat the request with &base=VERSION on the same range.
+
+- A 204 means the window has not changed.
+- A 200 containing order is a patch. Decode its frames with its own story dictionary, replace matching timestamps, then keep only the timestamps listed in order. The first field contains the earliest available archive time.
+- A 200 without order replaces the window. This also happens after server restarts, on unknown versions or when a tab has missed more than three versions. Discard the version and retry the full request if a patch cannot be applied.
+
+Each supported range has one active response cache and up to three prior frame lists. The server checks for history changes at most once every ten seconds per range. Concurrent requests share pending work. A background thread decompresses, packs and compresses each uncached archive, with one build at a time across ranges. Online sampling uses fixed wall-clock buckets and retains both window endpoints. Standalone exports retain their separate offline sampling schedule.
+
 ## Feeds and refresh
 
-The browser checks `GET /api/pulse` every 30 seconds while the globe runs. Production requests only read collected data. Vite development and preview trigger due fetches on demand. Multiple tabs share a local database and refresh schedule. A failed provider retains its previous items, with an error displayed in Data sources. GitHub can throttle unauthenticated requests. The collector honors provider retry times.
+Visible tabs check `GET /api/pulse` every minute after initialization. They retry sooner while feeds load or after errors. Hidden tabs suspend API polling and recheck when visible. Production requests only read collected data. Vite development and preview trigger due fetches on demand. Multiple tabs share a local database and refresh schedule. A failed provider retains its previous items, with an error displayed in Data sources. GitHub can throttle unauthenticated requests. The collector honors provider retry times.
 
 | Source | Sample per refresh | Minimum interval |
 | --- | --- | --- |

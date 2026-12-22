@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   advance,
   frameAt,
   minute,
-  unpack,
+  mergeArchive,
   windowFrames,
   type Archive,
   type Moment,
   type RangeHours,
 } from './history.ts'
-import { offline } from './pulse.ts'
+import { offline, useVisible } from './pulse.ts'
 const saved = document.getElementById('archive')?.textContent
 export const stamp = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -24,6 +24,8 @@ export function localValue(t: number) {
 }
 
 export function useTimeMachine(live: boolean) {
+  const visible = useVisible()
+  const cache = useRef<{ hours: RangeHours; version: string | null; frames: Moment[] } | null>(null)
   const [hours, setHours] = useState<RangeHours>(24)
   const [frames, setFrames] = useState<Moment[]>([])
   const [first, setFirst] = useState(0)
@@ -38,35 +40,51 @@ export function useTimeMachine(live: boolean) {
   const index = frameAt(frames, at)
   const moment = frames[index]
   useEffect(() => {
+    if (!visible && !offline) return
+    if (!live && cache.current?.hours === hours) {
+      setLoading(false)
+      return
+    }
     const controller = new AbortController()
-    setLoading(true)
+    const prior = cache.current?.hours === hours ? cache.current : null
+    if (!prior) setLoading(true)
     setError(false)
     async function load() {
       try {
+        let version: string | null = null
         let archive: Archive
         if (saved) archive = JSON.parse(saved)
         else {
           if (offline) throw Error()
-          const result = await fetch('/api/history?hours=' + hours, {
+          const base = prior?.version ? '&base=' + encodeURIComponent(prior.version) : ''
+          const result = await fetch('/api/history?hours=' + hours + base, {
+            cache: 'no-store',
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
           })
           if (!result.ok) throw Error()
+          if (result.status === 204 && prior) return
+          version = result.headers.get('X-FESM-Version')
           archive = await result.json()
         }
         if (controller.signal.aborted) return
-        const items = windowFrames(unpack(archive), hours)
+        const frames = mergeArchive(prior?.frames ?? [], archive)
+        const items = windowFrames(frames, hours)
+        cache.current = { hours, version, frames }
         setFrames(items)
         setFirst(archive.first)
         seek(items.at(-1)?.asOf ?? 0)
       } catch {
-        if (!controller.signal.aborted) setError(true)
+        if (!controller.signal.aborted) {
+          cache.current = null
+          setError(true)
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
     }
     void load()
     return () => controller.abort()
-  }, [hours, attempt])
+  }, [hours, attempt, visible || offline, live || offline])
 
   useEffect(() => {
     if (!playing || start >= end) return
@@ -87,10 +105,10 @@ export function useTimeMachine(live: boolean) {
   }, [playing, speed, start, end])
 
   useEffect(() => {
-    if (!live || offline) return
+    if (!live || offline || !visible) return
     const timer = setInterval(() => setAttempt((n) => n + 1), 60000)
     return () => clearInterval(timer)
-  }, [live])
+  }, [live, visible])
   function jump(t: number) {
     setPlaying(false)
     seek(Math.min(end, Math.max(start, t)))

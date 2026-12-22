@@ -15,7 +15,7 @@ export function openHistory(db: DatabaseSync) {
  WHERE excluded.recorded=1 AND timeline.recorded=0`)
   const prune = db.prepare('DELETE FROM timeline WHERE at<?')
   const first = db.prepare('SELECT min(at) AS t FROM timeline WHERE at BETWEEN ? AND ?')
-  const range = db.prepare('SELECT at FROM timeline WHERE at BETWEEN ? AND ? ORDER BY at')
+  const range = db.prepare('SELECT at,recorded FROM timeline WHERE at BETWEEN ? AND ? ORDER BY at')
   const read = db.prepare('SELECT payload FROM timeline WHERE at=?')
   const has = db.prepare('SELECT recorded FROM timeline WHERE minute=?')
   let lastPrune = 0
@@ -32,10 +32,12 @@ export function openHistory(db: DatabaseSync) {
       lastPrune = asOf
     }
   }
-  function archive(hours: RangeHours, end: number, full = false) {
+  function select(hours: RangeHours, end: number, full = false) {
     const earliest = Number(first.get(end - retention, end)?.t ?? end)
     const start = Math.max(earliest, end - hours * hour)
-    const times = range.all(start, end).map((r) => Number(r.at))
+    const rows = range.all(start, end)
+    const kinds = new Map(rows.map(r => [Number(r.at), Boolean(r.recorded)]))
+    const times = [...kinds.keys()]
     // Preserve detail near the present, even when exporting a full month offline.
     const choose = new Map<number, number>()
     for (const t of times) {
@@ -48,16 +50,22 @@ export function openHistory(db: DatabaseSync) {
             : age <= 168 * hour
               ? 30 * minute
               : 2 * hour
-        : Math.max(minute, (end - start) / 360)
-      const bucket = end - Math.floor(age / step) * step
+        : Math.max(1, Math.ceil((end - start) / minute / 360)) * minute
+      // Anchor online buckets to wall time so one new minute doesn't reshuffle the archive.
+      const bucket = full ? end - Math.floor(age / step) * step : Math.floor(t / step) * step
       choose.set(bucket, t)
     }
-    if (times.length) choose.set(times[0] - 1, times[0])
+    if (times.length) choose.set(-1, times[0])
     const selected = [...new Set(choose.values())].sort((a, b) => a - b)
-    const moments = selected.map(
-      (t) => JSON.parse(gunzipSync(read.get(t)!.payload as Uint8Array).toString()) as Moment,
-    )
-    return pack(moments, earliest)
+    // Recorded frames can replace reconstructed ones, even at the same timestamp.
+    return { first: earliest, keys: selected.map(t => kinds.get(t) ? t : -t) }
   }
-  return { record, archive }
+  function payloads(keys: number[]) {
+    return keys.map(key => read.get(Math.abs(key))!.payload as Uint8Array)
+  }
+  function archive(hours: RangeHours, end: number, full = false) {
+    const plan = select(hours, end, full)
+    return pack(payloads(plan.keys).map(data => JSON.parse(gunzipSync(data).toString()) as Moment), plan.first)
+  }
+  return { record, archive, select, payloads }
 }
