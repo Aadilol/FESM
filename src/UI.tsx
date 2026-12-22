@@ -56,7 +56,7 @@ const guides: Record<string, string[]> = {
   News: [
     'News maps the reported event. Origins maps the earliest observed conversation.',
     'Deeper blue means more top stories. Orange marks multiple publishers or a WHO bulletin.',
-    'Global headlines cover the world. In View follows the globe. Zoom to Country for city markers.',
+    'Use Regions for subregions and publisher gaps. Zoom to Country or choose a mapped city.',
     'Replay shows only regional reports collected by that time.',
   ],
   Geographic: [

@@ -1,6 +1,7 @@
 import type { Snapshot } from './topics.ts'
 
 export type SourceRow = {
+  country?: string
   name: string
   group: 'Primary' | 'Regional'
   count: number

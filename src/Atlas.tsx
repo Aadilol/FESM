@@ -8,6 +8,7 @@ import { newsByCountry, reportKey, type NewsReport } from './news.ts'
 import { EvolutionContext, EvolutionPanel } from './EvolutionPanel.tsx'
 import { Geographic } from './Geographic.tsx'
 import { type Origin, origins, profileOrigins, countries, rad, earthCenter } from './geography.ts'
+import { regional, localPublishers, type Area } from './regions.ts'
 import { tree } from './treemap.ts'
 import { views, Help, Tab, Button, Disclosure, Tooltip } from './UI.tsx'
 const steps = ['Globe', 'Topics', 'Discover', 'Briefing']
@@ -74,6 +75,9 @@ export default function Atlas() {
   const [showNews, setNews] = useState(true)
   const [section, setSection] = useState('All news')
   const [earthMode, setEarth] = useState(false)
+  const [area,setArea] = useState<Area>()
+  const [flat,setFlat] = useState(false)
+  const areaZoom = area ? Math.min(16,area.zoom*(flat?1.8:1)) : 1
   const keepView = useRef(false)
   const [viewHidden,hideView]=useState(false)
   const [folded, fold] = useState(false)
@@ -85,7 +89,7 @@ export default function Atlas() {
     setHeadline('')
     updateCountry(id)
     setCity(target)
-    if (id < 1 && geographic) setZoom(1)
+    if (id < 1 && geographic) setZoom(areaZoom)
     if (id === country && !target && !city && id > 0) setZoom((z) => Math.max(z, 5))
   }
   const [tab, setTab] = useState(editionLink ? 'Briefing' : views[0]),
@@ -162,7 +166,7 @@ export default function Atlas() {
   const geographic = earthMode && tab === 'Globe'
   const eventReports = useMemo(() => new Map(evolution
     ? pulse.data.news?.map(r => [reportKey(r.url),r] as const) : []),[evolution,pulse.data.news])
-  const news = useMemo(
+  const allNews = useMemo(
     () =>
       geographic && showNews
         ? newsByCountry(pulse.data.news ?? [], asOf, m.hours, section, localOnly, highOnly, crossOnly)
@@ -173,10 +177,13 @@ export default function Atlas() {
     () => (geographic && !showNews ? origins(data, m.frames, m.start) : new Map<number, Origin[]>()),
     [geographic, showNews, data, m.frames, m.start],
   )
-  const originMap = useMemo(
+  const unscopedOrigins = useMemo(
     () => (profilesOnly ? profileOrigins(allOrigins) : allOrigins),
     [profilesOnly, allOrigins],
   )
+  const news = useMemo(()=>allNews && regional(allNews,area),[allNews,area])
+  const originMap = useMemo(()=>regional(unscopedOrigins,area),[unscopedOrigins,area])
+  const publishers = useMemo(()=>pulse.data.health?.regional && localPublishers(pulse.data.health.regional),[pulse.data.health])
   const earth = geographic ? (news ?? originMap) : undefined
   const activeCountry = earth?.has(country) ? country : -1
   const [homeLon, homeLat] = useMemo(() => earthCenter(earth), [earth])
@@ -322,6 +329,13 @@ export default function Atlas() {
     l.cy=snap((112+bottom)/2)
     l.radius=Math.max(c,snap(Math.min((w-left-right)/2,(bottom-112)/2)*zoom))
   }
+  l.flat = geographic && flat
+  if (l.flat) {
+    const width = mobile ? (w>=560 && h<=500 ? w/2 : w) :
+      w-(leftClosed?64:Math.min(312,w*.25))-(rightClosed?64:Math.min(328,w*.25))
+    const height = mobile ? (w>=560 && h<=500 ? h-210 : h*.61-186) : h-290
+    l.radius = snap(Math.max(60,Math.min(width/2-c,height))*zoom)
+  }
   const { cy, radius: r } = l
   const points = project(yaw, pitch, locations)
   const active = clusters.filter((t) => t.count).sort((a, b) => b.count - a.count)
@@ -438,6 +452,7 @@ export default function Atlas() {
     pick(mode === 'Discover' ? (tour[0]?.id ?? -1) : -1, undefined, mode)
   }
   function focusReport(code:string,url:string,time?:number) {
+    setArea(undefined)
     changeTab('Globe')
     setEarth(true)
     setNews(true)
@@ -475,7 +490,7 @@ export default function Atlas() {
   }, [])
   useEffect(() => {
     if (
-      (geographic && (activeCountry >= 0 || zoom > 1)) ||
+      (geographic && (flat || area || activeCountry >= 0 || zoom > 1)) ||
       hover >= 0 ||
       trace ||
       paused ||
@@ -488,7 +503,7 @@ export default function Atlas() {
       return
     const id = setInterval(() => step((t) => t + 1), 1000 / 12)
     return () => clearInterval(id)
-  }, [geographic, zoom, activeCountry, hover, trace, paused, directory, live, held, settings, search])
+  }, [geographic, flat, area, zoom, activeCountry, hover, trace, paused, directory, live, held, settings, search])
   useEffect(() => {
     if (!tick) return
     if (drift && tick - driftStart.current >= 240) {
@@ -517,11 +532,12 @@ export default function Atlas() {
         ? [city.point[0] * rad, city.point[1] * rad]
         : place.code
           ? [place.lon * rad, place.lat * rad]
-          : [homeLon, homeLat]
+          : area ? [area.lon*rad,area.lat*rad] : flat ? [0,0] : [homeLon, homeLat]
       : focus
         ? map.coords[selected]
         : [0, 0]
-    const targetScale = geographic && activeCountry > 0 ? (city ? 10 : 5) : zoom
+    const targetScale = geographic && activeCountry > 0 ? (city ? (flat?16:10) : (flat?9:5))
+      : geographic && area ? areaZoom : zoom
     const to = nearestAngle(yaw, -lon)
     let n = reduced.matches ? 6 : 0
     function fly() {
@@ -538,7 +554,7 @@ export default function Atlas() {
       if (n === 6) clearInterval(timer)
     }, 30)
     return () => clearInterval(timer)
-  }, [selected, tab, geographic, activeCountry, city])
+  }, [selected, tab, geographic, activeCountry, city, flat, area])
   useLayoutEffect(() => {
     const nav = document.getElementById('main-views')
     const active = nav?.querySelector<HTMLElement>('[aria-current]')
@@ -547,7 +563,7 @@ export default function Atlas() {
   }, [tab, w])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (document.querySelector('.visit-sheet[open],.evolution[open]')) return
+      if (document.querySelector('dialog[open]')) return
       if (trace) return
       if (e.key === 'Escape' && document.querySelector(':popover-open')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -647,6 +663,7 @@ export default function Atlas() {
     )
   }, [
     earth,
+    flat,
     leftClosed,rightClosed,
     w,
     h,
@@ -684,7 +701,7 @@ export default function Atlas() {
         if (hit.current(x + dx * c, y + dy * c) !== hover)
           ctx.fillRect(x + (dx === 1 ? c - 1 : 0), y + (dy === 1 ? c - 1 : 0), dx ? 1 : c, dy ? 1 : c)
     }
-  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters])
+  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters, flat, earth])
   function fail(url: string) {
     block((b) => (b.includes(url) ? b : [...b, url]))
   }
@@ -785,7 +802,7 @@ export default function Atlas() {
         } as React.CSSProperties
       }
     >
-      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? 'Geographic globe' : 'Semantic globe') : tab} · {live ? 'Live view' : 'Historical view'}</span>
+      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe') : tab} · {live ? 'Live view' : 'Historical view'}</span>
       <a className="skip-control" href="#main-views">Skip to navigation</a>
       {tab === 'Globe' && (
         <select className="skip-control" aria-label={earth ? 'Explore a country' : 'Explore a topic'}
@@ -808,8 +825,8 @@ export default function Atlas() {
         tabIndex={tab === 'Globe' ? 0 : undefined}
         aria-hidden={tab !== 'Globe'}
         role="group"
-        aria-description="Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region."
-        aria-label={geographic ? 'Interactive Earth globe' : 'Interactive topic globe'}
+        aria-description={l.flat ? 'Arrow keys pan. Plus and minus zoom. Choose Regions to explore countries.' : 'Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region.'}
+        aria-label={geographic ? flat ? 'Interactive world map' : 'Interactive Earth globe' : 'Interactive topic globe'}
         onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) scale(Math.exp(-e.deltaY * 0.001)) }}
         onPointerLeave={() => preview(-1)}
         onPointerDown={(e) => {
@@ -840,7 +857,10 @@ export default function Atlas() {
               Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
                 Math.max(1, Math.hypot(prev[0] - other[0], prev[1] - other[1])),
             )
-          else camera([yaw + dx / r, clamp(pitch + dy / r, -1.5, 1.5)])
+          else {
+            const rate = (l.flat ? Math.PI : 1) / r
+            camera([yaw + dx * rate, clamp(pitch + dy * rate, -1.5, 1.5)])
+          }
           touch.current.set(e.pointerId, [e.clientX, e.clientY])
         }}
         onPointerCancel={(e) => touch.current.delete(e.pointerId)}
@@ -1040,6 +1060,18 @@ export default function Atlas() {
       {earth && (
         <>
           <Geographic
+            tools={{area, publishers, counts:allNews ?? unscopedOrigins,
+              projectFlat:value=>{preview(-1);setFlat(value)},
+              changeArea:(value,id)=>{
+                preview(-1)
+                setCountry(id ?? -1)
+                setArea(value && {...value})
+                fold(false)
+                if (!value && !id) {
+                  setZoom(1)
+                  camera(flat?[0,0]:[-homeLon,homeLat])
+                }
+              }}}
             key={news ? 'news' : activeCountry}
             rightClosed={rightClosed} hideView={hideView}
             folded={leftClosed}
@@ -1086,7 +1118,7 @@ export default function Atlas() {
                 setNews(value)
               }
             }}
-            all={allOrigins}
+            all={regional(allOrigins,area)}
             profilesOnly={profilesOnly}
             toggle={() => {
               setCountry(-1)
@@ -1131,12 +1163,14 @@ export default function Atlas() {
             {['World', 'Region', 'Country'].map((name, i) => (
               <button
                 key={name}
-                aria-pressed={i === (zoom < 1.6 ? 0 : zoom < 4 ? 1 : 2)}
+                aria-pressed={i === (area && activeCountry < 0 && Math.abs(zoom-areaZoom)<0.01 ? 1 : zoom < 1.6 ? 0 : zoom < 4 ? 1 : 2)}
                 onClick={() => {
                   preview(-1)
                   if (i === 0) {
+                    setArea(undefined)
                     setCountry(-1)
-                    camera([-homeLon, homeLat])
+                    setZoom(1)
+                    camera(flat?[0,0]:[-homeLon,homeLat])
                   } else {
                     if (i === 1 && activeCountry > 0) {
                       updateCountry(-1)

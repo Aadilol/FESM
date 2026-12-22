@@ -6,6 +6,7 @@ import { Media } from './Card.tsx'
 import { Clock, ageText, useAge } from './pulse.ts'
 import { useMemo, useEffect, useState, useRef } from 'react'
 import { countries } from './geography.ts'
+import { localPerspective } from './regions.ts'
 import {
   headlineIndex,
   splitHeadlines,
@@ -19,6 +20,7 @@ import { Chip, Button, Link, Disclosure } from './UI.tsx'
 
 const countryName = (code?: string) => countries.find((c) => c.code === code)?.name ?? code ?? 'Unknown'
 export function CountryNews({
+  area,localSources,chooseCity,
   latest,
   sort,
   inView,
@@ -52,6 +54,9 @@ export function CountryNews({
   filter,
   mobile,
 }: {
+  area?:string
+  localSources?:number
+  chooseCity:(target?:{name:string;point:[number,number]})=>void
   latest: boolean
   sort: (value: boolean) => void
   inView: boolean
@@ -92,7 +97,14 @@ export function CountryNews({
   const index = useMemo(() => headlineIndex(allStories, latest), [allStories, latest])
   const [expanded, expand] = useState('')
   const selection = country + section
-  const national = stories.get(country)
+  const [preferLocal,prefer] = useState(false)
+  const national = useMemo(()=>{
+    const list = stories.get(country)
+    return list && preferLocal ? localPerspective(list,countries[country].code) : list
+  },[stories,country,preferLocal])
+  const cities = new Map<string,[number,number]>()
+  for (const item of national ?? []) for(const r of item.reports)
+    if (r.cityPoint && r.confidence!=='Limited') cities.set(r.place,r.cityPoint)
   const [scope, setScope] = useState('')
   const header = useRef<HTMLDivElement>(null)
   function selectScope(value: string) {
@@ -129,7 +141,10 @@ export function CountryNews({
     ) : null
   const selected = national?.find((s) => s.reports.some((r) => r.url === chosen))
   const rows = city
-    ? national?.filter((s) => s.reports.some((r) => r.cityPoint && r.place === city))
+    ? national?.flatMap(s=>{
+      const lead = s.reports.find(r=>r.cityPoint && r.confidence!=='Limited' && r.place===city)
+      return lead ? [{...s,lead}] : []
+    })
     : selected
       ? [selected, ...national!.filter((s) => s !== selected)]
       : filtered?.length
@@ -227,7 +242,7 @@ export function CountryNews({
           onClick={() => fold(false)}
           aria-label="Expand Global Headlines"
         >
-          +<span>Global headlines</span>
+          +<span>{area ?? 'Global headlines'}</span>
         </button>
       ) : (
         <section
@@ -254,7 +269,7 @@ export function CountryNews({
                       preview(-1)
                     }}
                   >
-                    Global
+                    {area ? 'Region' : 'Global'}
                   </Chip>
                   <Chip aria-pressed={inView} onClick={() => switchTab(true)}>
                     In view
@@ -262,7 +277,7 @@ export function CountryNews({
                 </div>
               ) : (
                 <div className="head-title">
-                  <h2>Global headlines</h2>
+                  <h2>{area ?? 'Global headlines'}</h2>
                   <button
                     aria-label="Collapse Global Headlines"
                     onClick={() => {
@@ -335,6 +350,22 @@ export function CountryNews({
               ))}
             </select>
           )}
+          {rows && <div className="country-lens">
+            {!!cities.size && <select aria-label="Explore city" value={city ?? ''} onChange={e=>{
+              const name=e.target.value, point=cities.get(name)
+              jump('')
+              setScope('')
+              chooseCity(point ? {name,point} : undefined)
+            }}>
+              <option value="">All locations · {cities.size} {cities.size===1?'city':'cities'}</option>
+              {[...cities.keys()].sort().map(name=><option key={name}>{name}</option>)}
+            </select>}
+            <Chip aria-pressed={preferLocal} onClick={()=>{jump('');prefer(!preferLocal)}}>Local perspective</Chip>
+            {localSources!==undefined && localSources<2 && <p>Coverage gap · {localSources===0?'No local publishers monitored':'One local publisher monitored'}.</p>}
+            {preferLocal && <p>{rows.some(s=>s.lead.publisherCountry===countries[country].code)
+              ? 'Publishers based here appear first.'
+              : 'No matching local reports. Showing all available coverage.'}</p>}
+          </div>}
           {localTab && (deck ?? empty)}
           {mobile && briefing && <details open={sharedCountry.get('country') === countries[country]?.code && !sharedCountry.has('story')}><summary>Country briefing</summary>{briefing}</details>}
           {rows ? (
@@ -408,7 +439,7 @@ export function CountryNews({
               )}
               <Disclosure title="How stories rank">
                 <p>
-                  Top ranks worldwide events by significance. Latest uses the newest report per event.
+                  Top ranks events by significance. Latest uses the newest report per event.
                   Events on the visible cards are excluded here.
                 </p>
                 <p>

@@ -25,6 +25,13 @@ export function countryAt(u: number, v: number, z: number, yaw: number, pitch: n
     c = Math.cos(pitch)
   const lon = Math.atan2(u, v * d + z * c) - yaw
   const lat = Math.asin(Math.min(1, Math.max(-1, z * d - v * c)))
+  return landAt(lon,lat)
+}
+export function flatPoint(lon:number,lat:number,yaw:number,pitch:number) {
+  const angle = lon * rad + yaw
+  return {x:Math.atan2(Math.sin(angle),Math.cos(angle))/Math.PI, y:(pitch-lat*rad)/Math.PI,z:1}
+}
+export function landAt(lon:number,lat:number) {
   return grid[
     Math.min(height - 1, Math.floor(height / 2 - (lat * land.resolution) / rad)) * width +
       (((Math.floor(width / 2 + (lon * land.resolution) / rad) % width) + width) % width)

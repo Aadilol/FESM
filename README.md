@@ -1,5 +1,13 @@
 # FESM — Four Eyes See More (Than Two)
 
+## Geographic view
+
+Choose Geographic, then Globe or Map. The flat equirectangular view wraps longitude and shares the globe’s country grid, camera and story selection. Drag to pan, pinch or scroll to zoom, or focus the canvas and use the arrow and plus/minus keys. Country edges strengthen at higher zoom. Small islands may only have pins at the available resolution.
+
+Regions filters News and Origins by continent or subregion. Choose World to clear the geographic scope. Coverage gaps lists countries with zero or one known local publisher among configured regional feeds. Multiple BBC channels count once. Temporary feed failures do not change this count. Unassigned outlets are excluded. This measures FESM’s current monitoring, independent of historical story volume.
+
+At country scale, outlined squares use GeoNames city coordinates for reports with a location cue. Choose a city from country news to reach overlapping markers. Local perspective promotes domestic publishers while keeping international accounts and the original event scores. Local publishers only remains a separate filter.
+
 ## Daily briefing
 
 Open Briefing for the latest edition. The collector saves the first eligible 24-hour regional news sample in each 06:00 and 18:00 slot in Trinidad and Tobago (UTC−4). The label follows the slot date, while timestamps use the reader’s clock. A new installation begins with its current slot. Missed slots remain empty. The archive keeps seven days of editions in SQLite. The endpoint `/api/editions` returns available timestamps and the latest selection. Pass `?at=<publication timestamp in milliseconds>` to read a specific edition.

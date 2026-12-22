@@ -1,13 +1,15 @@
 import { CountryNews } from './CountryNews.tsx'
 import type { EventStory } from './news.ts'
 import { Button, Link, Chip, Disclosure } from './UI.tsx'
-import { countries, anchors, rad, type Origin } from './geography.ts'
+import { countries, anchors, rad, flatPoint, type Origin } from './geography.ts'
+import { RegionBrowser, type MapTools } from './RegionBrowser.tsx'
 import { project, sphere } from './geometry.ts'
 import type { Layout } from './raster.ts'
 import { useState } from 'react'
 import './geographic.css'
 
 export function Geographic({
+  tools,
   rightClosed,hideView,
   folded,
   fold,
@@ -42,6 +44,7 @@ export function Geographic({
   brief,
   trace,
 }: {
+  tools:MapTools
   rightClosed:boolean
   hideView:(v:boolean)=>void
   folded: boolean
@@ -81,7 +84,7 @@ export function Geographic({
   const [inView, switchTab] = useState(false)
   const [pin, save] = useState('')
   const [limit, setLimit] = useState(10)
-  const points = project(yaw, pitch, anchors)
+  const points = l.flat ? countries.map(place=>flatPoint(place.lon,place.lat,yaw,pitch)) : project(yaw, pitch, anchors)
   const entries = [...earth].sort(([a, x], [b, y]) => Number(!a) - Number(!b) || y.length - x.length)
   const countryCount = entries.filter(([id]) => id).length
   const items = [...all.values()].flat()
@@ -118,8 +121,9 @@ export function Geographic({
       for (const story of stories)
         for (const report of story.reports) {
           const point = report.cityPoint
-          if (!point) continue
-          const [p] = project(yaw, pitch, [sphere(point[0] * rad, point[1] * rad)])
+          if (!point || report.confidence==='Limited') continue
+          const p = l.flat ? flatPoint(point[0],point[1],yaw,pitch) :
+            project(yaw, pitch, [sphere(point[0] * rad, point[1] * rad)])[0]
           const x = snap(cx + p.x * radius),
             y = snap(cy + p.y * radius)
           if (p.z <= 0 || !inside(x, y)) continue
@@ -130,6 +134,7 @@ export function Geographic({
   const localNews =
     news && zoom >= 1.6 && country < 0 ? new Map([...news].filter(([id]) => visible.has(id))) : news
   const taken: number[][] = []
+  const occupied: [number,number][] = []
   const name = (id: number) => (id ? countries[id].name : 'Unmapped')
   const rows = earth.get(country)
   return (
@@ -138,13 +143,15 @@ export function Geographic({
         .sort(([, a], [, b]) => Number(b.name === city) - Number(a.name === city))
         .map(([key, p]) => {
           const width = p.name.length * 8 + 48
-          const left = p.x + width > w - (rightClosed?64:inset) ? p.x - width : p.x
+          const left = p.x + width > mapWidth - (rightClosed?64:inset) ? p.x - width : p.x
           if (taken.some(([x, y, d]) => Math.abs(y - p.y) < 40 && x + d > left && left + width > x))
             return null
           taken.push([left, p.y, width])
+          occupied.push([p.x,p.y])
           return (
             <button
               key={key}
+              aria-label={'Explore '+p.name+', '+name(p.id)}
               className={'geo-pin city' + (left < p.x ? ' reverse' : '')}
               style={{ left: p.x - 20 + c / 2, top: p.y - 20 + c / 2 }}
               onClick={() => choose(p.id, p)}
@@ -167,6 +174,9 @@ export function Geographic({
           )
             return null
           if (x < 0 || x > mapWidth || y < (mobile ? 132 : 76) || y > (split ? h - 72 : mobile ? h * 0.61 : h - 72)) return null
+          // Keep the full 40px button reachable. Suppressed countries remain in the regional list.
+          if (occupied.some(([px,py])=>Math.abs(px-x)<40 && Math.abs(py-y)<40)) return null
+          occupied.push([x,y])
           const edge = mobile ? 4 : Math.min(288, w * 0.25 - 24) + 24
           const label =
             (mobile || name(id).length > 16 ? countries[id].code : name(id)) + ' · ' + list.length
@@ -227,9 +237,15 @@ export function Geographic({
         <Chip aria-pressed={!news} onClick={() => changeLayer(false)}>
           Origins
         </Chip>
+        <Chip aria-pressed={!l.flat} onClick={()=>tools.projectFlat(false)}>Globe</Chip>
+        <Chip aria-pressed={l.flat} onClick={()=>tools.projectFlat(true)}>Map</Chip>
+        <RegionBrowser tools={tools} news={!!news}/>
       </div>
       {news ? (
         <CountryNews
+          localSources={tools.publishers?.get(countries[country]?.code)?.size ?? (tools.publishers ? 0 : undefined)}
+          chooseCity={target=>choose(country,target)}
+          area={tools.area?.name}
             key={country + ':' + headline}
           latest={latest}
           sort={sort}
