@@ -1,5 +1,11 @@
 # FESM — Four Eyes See More (Than Two)
 
+## Since your last visit
+
+Open the newspaper control beside the timeline range on the live Globe or Daily Briefing. A first visit records a comparison point in this browser. Reloading or returning after 15 minutes in a hidden tab begins a new visit. Mark all caught up resets the current comparison. Static exports and historical playback do not advance it.
+
+The collector indexes located news in SQLite `event_reports`. Canonical publisher URLs retain event IDs across restarts, changing headlines and rolling windows. Cross-border matches adopt the oldest known identity. The ledger retains 30 days of observations for future story timelines. Live comparisons use up to seven days of available regional coverage, independent of filters. Identity follows observed report overlap, so disconnected follow-ups may form separate events. Conversation comparisons use matched discovery keys and two-hour counts. A missing conversation is never treated as a decline.
+
 ## Development and releases
 
 See [Staging and automated deployment](DEPLOYMENT.md) for the compiled local preview, GitHub Actions, host setup and rollback.

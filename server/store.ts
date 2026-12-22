@@ -1,5 +1,6 @@
 import { sourceHealth } from './source-health.ts'
 import { regional } from './regional.ts'
+import { eventLedger } from './event-ledger.ts'
 import { locate } from './events.ts'
 import { places } from './places.ts'
 import { summarize, sections, communities } from '../src/communities.ts'
@@ -41,6 +42,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
   const index = schedule(db, semantic)
   const locations = places(db)
   const regionalNews = regional(db)
+  const trackEvents = eventLedger(db, record)
   let reports: Snapshot['news'],
     checked = 0
   let pendingLocations: Promise<void> | undefined
@@ -147,10 +149,10 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     )
     if (!reports || now - checked > 60000 || now < checked) {
       checked = now
-      reports = regionalNews.reports(now).flatMap((r) => {
+      reports = trackEvents(regionalNews.reports(now).flatMap((r) => {
         const located = locate(r)
         return located ? [located] : []
-      })
+      }), now)
     }
     cached = {
       health: sourceHealth(db, now, !record),

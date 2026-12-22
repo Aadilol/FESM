@@ -19,6 +19,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { frameAt, trackConversation, hour } from './history.ts'
 import { topics, type Cluster, type Conversation } from './topics.ts'
 import { usePulse, offline } from './pulse.ts'
+import { VisitPanel, useVisit } from './Visit.tsx'
 import { useTimeMachine } from './TimeMachine.tsx'
 import { Timeline } from './Timeline.tsx'
 import { Card, candidates, choose, type Entry } from './Card.tsx'
@@ -178,6 +179,8 @@ export default function Atlas() {
   const group = live ? discovery.groups.find((g) => g.key === target?.key) : tracking[m.index]
   const first = tracking.findIndex(Boolean)
   const signals = useMemo(() => emerging(data), [data])
+  const [sharedHistory, setSharedHistory] = useState(!!incoming?.at)
+  const visit = useVisit(data, signals, live && !trace && !offline && !pulse.error && !sharedHistory)
   const alerts = signals.filter((s) => s.strong)
   function openTrace(initial = group) {
     m.pause()
@@ -199,6 +202,7 @@ export default function Atlas() {
     const { at, hours, country, story, brief, trace, section, local, high, cross } = incoming
     if ((at || trace) && !m.first && !m.error) return
     handled.current = true
+    setSharedHistory(false)
     const snapshot = at ? m.frames[frameAt(m.frames, at)] : pulse.data
     if (!snapshot || (at && (snapshot.asOf > at || at - snapshot.asOf > 30 * 60000))) {
       notify('This moment is no longer available. Showing the live globe.')
@@ -522,6 +526,7 @@ export default function Atlas() {
   }, [tab, w])
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector('.visit-sheet[open]')) return
       if (trace) return
       if (e.key === 'Escape' && document.querySelector(':popover-open')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -928,6 +933,20 @@ export default function Atlas() {
         </div>
       </header>
       <div className="bar-title">
+        {live && !trace && !offline && !pulse.error && (tab === 'Globe' || tab === 'Briefing') &&
+          <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={(code,url) => {
+            changeTab('Globe')
+            setEarth(true)
+            setNews(true)
+            setSection('All news')
+            setHighOnly(false)
+            setLocalOnly(false)
+            setCrossOnly(false)
+            m.changeRange(168)
+            fold(false)
+            setCountry(countries.findIndex(c => c.code === code))
+            setHeadline(url)
+          }}/>}
         <span className="prose">Timeline · Showing: past {m.hours === 168 ? '7d' : m.hours + 'h'}</span>
         <Help view={news ? 'News' : geographic ? 'Geographic' : tab} />
       </div>

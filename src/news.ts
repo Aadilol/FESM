@@ -1,5 +1,8 @@
 import { countries } from './geography.ts'
 export type NewsReport = {
+  eventId?: string
+  eventStart?: number
+  observed?: number
   image?: string
   cityPoint?: [number, number]
   confidence?: 'High' | 'Medium' | 'Limited'
@@ -90,7 +93,7 @@ function tokens(title: string) {
 export function publisherName(s: string) {
   return s.startsWith('BBC ') ? 'BBC' : s === 'RNZ Pacific' ? 'RNZ' : s
 }
-function reportKey(url: string) {
+export function reportKey(url: string) {
   try {
     const link = new URL(url)
     link.hash = ''
