@@ -1,8 +1,10 @@
 import { runtime } from '../server/runtime.ts'
-import { pipeline } from '@huggingface/transformers'
+import { env, pipeline } from '@huggingface/transformers'
 import { writeFileSync } from 'node:fs'
 import { topics } from '../src/topics.ts'
 import { sphere } from '../src/geometry.ts'
+env.localModelPath = runtime.models
+env.cacheDir = runtime.models
 const embed = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
   dtype: 'q8',
   cache_dir: runtime.models,

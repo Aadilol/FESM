@@ -1,3 +1,4 @@
+import { boundedText, sourceFetch } from './source.ts'
 import {cityCountry} from './events.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { countries, accountKey, firstPost } from '../src/geography.ts'
@@ -140,7 +141,7 @@ export function countryOf(location: string) {
 type Lookup = { code: string; basis: string }
 const empty = { code: '', basis: '' }
 async function request(url: string) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(5000) })
+  const res = await sourceFetch(url, { signal: AbortSignal.timeout(5000) })
   if (res.status === 404) return null
   if (!res.ok) {
     const until =
@@ -148,7 +149,7 @@ async function request(url: string) {
       Number(res.headers.get('x-ratelimit-reset')) * 1000 - Date.now()
     throw Object.assign(new Error(String(res.status)), { delay: Math.max(60000, until) })
   }
-  return res.json()
+  return JSON.parse(await boundedText(res, 256000))
 }
 export async function resolveAccount(key: string, load = request): Promise<Lookup> {
   const direct = key.startsWith('gh:')

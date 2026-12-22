@@ -1,3 +1,4 @@
+import { boundedText, sourceFetch, publicLink } from './source.ts'
 import { countryOf } from './places.ts'
 import { decodeHTML } from 'entities'
 import { XMLParser } from 'fast-xml-parser'
@@ -28,7 +29,7 @@ function link(value: unknown) {
   if (typeof value !== 'string') return ''
   try {
     const url = new URL(value)
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return ''
+    if (!publicLink(url)) return ''
     url.hash = ''
     for (const key of [...url.searchParams.keys()])
       if (/^(utm_|fbclid|gclid)/i.test(key)) url.searchParams.delete(key)
@@ -244,7 +245,7 @@ export class FeedError extends Error {
 }
 
 export async function fetchFeed(name: Platform, now: number) {
-  const response = await fetch(endpoint(name, now), {
+  const response = await sourceFetch(endpoint(name, now), {
     signal: AbortSignal.timeout(22000),
     headers: {
       'User-Agent': 'FESMLocal/0.2',
@@ -252,19 +253,15 @@ export async function fetchFeed(name: Platform, now: number) {
     },
   })
   if (!response.ok) throw new FeedError(response.status, response.headers, now)
-  if (!response.body) throw Error('Missing feed')
-  const decoder = new TextDecoder()
-  let text = '',
-    bytes = 0
-  for await (const chunk of response.body) {
-    bytes += chunk.byteLength
-    if (bytes > 6_000_000) throw Error('Unexpected response size')
-    text += decoder.decode(chunk, { stream: true })
-  }
-  text += decoder.decode()
+  const text = await boundedText(response, 6000000)
   const rows = parseFeed(name, text, Date.now())
   const images = new Map<string, string>()
-  if (name === 'DEV') for (const r of JSON.parse(text)) images.set(link(r.url), link(r.cover_image))
+  if (name === 'DEV') {
+    for (const r of JSON.parse(text)) {
+      const image = link(r.cover_image)
+      if (image.startsWith('https:')) images.set(link(r.url), image)
+    }
+  }
   if (name === 'NASA')
     for (const item of text.split('<item>').slice(1)) {
       const url = item.match(/<link>(.*?)<\/link>/)?.[1]

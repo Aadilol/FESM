@@ -2,9 +2,11 @@ import { runtime } from './runtime.ts'
 import { balancedSample } from './sample.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Post } from './feeds.ts'
-import { pipeline } from '@huggingface/transformers'
+import { env, pipeline } from '@huggingface/transformers'
 import { HOUR, uniquePosts } from './ranking.ts'
 
+env.localModelPath = runtime.models
+env.cacheDir = runtime.models
 const model = 'Xenova/all-MiniLM-L6-v2'
 const version = model + ':q8:v1'
 export const maxHeadlines = 3000

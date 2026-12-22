@@ -1,3 +1,4 @@
+import { boundedText, sourceFetch, publicLink } from './source.ts'
 import { editions, englishEdition } from './editions.ts'
 import { XMLParser } from 'fast-xml-parser'
 import { decodeHTML } from 'entities'
@@ -78,11 +79,7 @@ function photo(item: Record<string, any>, base: URL) {
       const link = new URL(decodeHTML(raw), base)
       if (
         link.protocol !== 'https:' ||
-        link.username ||
-        link.password ||
-        link.port ||
-        !link.hostname.includes('.') ||
-        /^(?:\d+\.){3}\d+$|\.local$|\.localhost$/i.test(link.hostname) ||
+        !publicLink(link) ||
         /\.(mp4|mp3|svg|webm)$|tracking|pixel\.gif/i.test(link.pathname)
       )
         continue
@@ -131,7 +128,7 @@ export function parseRegional(source: string, body: string, now: number) {
     let canonical
     try {
       canonical = new URL(url)
-      if (canonical.username || canonical.password) continue
+      if (!publicLink(canonical)) continue
     } catch {
       continue
     }
@@ -173,19 +170,12 @@ export function regional(db: DatabaseSync) {
         const [source, url] = queue.shift()!
         if (!claim.run(source, now + 600000, now).changes) continue
         try {
-          const res = await fetch(url, {
+          const res = await sourceFetch(url, {
             signal: AbortSignal.timeout(14000),
             headers: { 'User-Agent': 'FESMLocal/0.2' },
           })
           if (!res.ok || !res.body) throw Error('HTTP ' + res.status)
-          let bytes = 0,
-            text = ''
-          const decoder = new TextDecoder()
-          for await (const chunk of res.body) {
-            if ((bytes += chunk.byteLength) > 4000000) throw Error('Feed too large')
-            text += decoder.decode(chunk, { stream: true })
-          }
-          const reports = parseRegional(source, text + decoder.decode(), now)
+          const reports = parseRegional(source, await boundedText(res, 4000000), now)
           for (const p of reports)
             save.run(p.url, source, p.title, p.summary, p.published, Date.now(), p.image ?? null)
           done.run(now, now + (editions[source] ? 1800000 : 900000), source)

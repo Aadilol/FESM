@@ -1,3 +1,4 @@
+import { apiBudget, headers } from './security.ts'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -43,12 +44,31 @@ export function loadSite(root: string) {
 
 export function webServer(store: ReturnType<typeof openStore>, files: ReturnType<typeof loadSite>) {
   const handle = api(store)
+  const allowed = apiBudget(process.env.FESM_TRUST_CADDY === '1')
+  let active = 0
   return createServer({ headersTimeout: 10000, requestTimeout: 15000 }, (req, res) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('X-Frame-Options', 'DENY')
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-    res.setHeader('Cache-Control', 'no-store')
+    headers(res)
+    if (req.headers['transfer-encoding'] || Number(req.headers['content-length']) > 0) {
+      res.writeHead(413, { Connection: 'close' }).end()
+      return
+    }
+    if ((req.url?.length ?? 0) > 4096) {
+      res.writeHead(414).end()
+      return
+    }
     const path = req.url?.split('?', 1)[0]
+    if (path?.startsWith('/api/')) {
+      if (!allowed(req)) {
+        res.writeHead(429, { 'Retry-After': '1' }).end()
+        return
+      }
+      if (active >= 128) {
+        res.writeHead(503, { 'Retry-After': '2' }).end()
+        return
+      }
+      active++
+      res.once('close', () => { active-- })
+    }
     handle(req, res, () => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405, { Allow: 'GET, HEAD' }).end()
