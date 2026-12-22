@@ -7,15 +7,15 @@ import { stamp } from './TimeMachine.tsx'
 import { offline } from './pulse.ts'
 import './evolution.css'
 
-export const EvolutionContext = createContext<(report:NewsReport) => void>(() => {})
+export const EvolutionContext = createContext<(report:NewsReport, at?:number) => void>(() => {})
 const country = (code:string) => countries.find(c => c.code === code)?.name ?? code
 const count = (n:number, noun:string) => n + ' ' + noun + (n === 1 ? '' : 's')
 
-export function EvolutionButton({report, before}: {report:NewsReport; before?:()=>void}) {
+export function EvolutionButton({report, before, at}: {report:NewsReport; before?:()=>void; at?:number}) {
   const open = useContext(EvolutionContext)
   if (!report.eventId || offline) return null
   return <Button className="evolution-open" aria-haspopup="dialog"
-    onClick={() => {before?.(); open(report)}}>Story evolution</Button>
+    onClick={() => {before?.(); open(report, at)}}>Story evolution</Button>
 }
 
 type Props = {

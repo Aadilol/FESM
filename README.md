@@ -1,5 +1,11 @@
 # FESM — Four Eyes See More (Than Two)
 
+## Daily briefing
+
+Open Briefing for the latest edition. The collector saves the first eligible 24-hour regional news sample in each 06:00 and 18:00 slot in Trinidad and Tobago (UTC−4). The label follows the slot date, while timestamps use the reader’s clock. A new installation begins with its current slot. Missed slots remain empty. The archive keeps seven days of editions in SQLite. The endpoint `/api/editions` returns available timestamps and the latest selection. Pass `?at=<publication timestamp in milliseconds>` to read a specific edition.
+
+Quick read budgets 30 seconds per story, with a lead, developing coverage, regional picks and a discovery. Extended adds more stories. Times exclude outside reading and the browser’s private catch-up section. Shared links preserve the edition and reading length. They omit personal activity. Story evolution is limited to evidence available by publication. Time Machine playback builds a separate preview from regional reports available at the cursor, subject to the seven-day news window. Conversations retains narrative comparisons, trace and community tools.
+
 ## Story evolution
 
 Open Story evolution from a geographic news detail or a news update in Since your last visit. The timeline uses publisher headlines and linked evidence. Reports are ordered by publication time, with separate collection times for rewind. A new event country, a third publisher or a distinct headline at least two hours after the preceding milestone begins a step. This describes coverage, including syndicated reports, and cannot establish causality or verify claims.

@@ -48,9 +48,10 @@ export function Tooltip({ children }: { children: ReactNode }) {
 }
 const guides: Record<string, string[]> = {
   Briefing: [
-    'Choose a conversation to see its coverage.',
-    'Numbers in brackets open original posts.',
-    'Expand Narrative intelligence to compare wording.',
+    'Editions rank news by significance and include regional picks.',
+    'Quick reads allow about 30 seconds per story. Extended adds more coverage.',
+    'Story evolution follows reports up to the edition time.',
+    'Conversations includes original posts and narrative comparisons.',
   ],
   News: [
     'News maps the reported event. Origins maps the earliest observed conversation.',

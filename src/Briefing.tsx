@@ -1,5 +1,5 @@
 import { Share } from './Share.tsx'
-import { Popover, Button, Link } from './UI.tsx'
+import { Popover, Button, Link, Tab } from './UI.tsx'
 import { Communities } from './Communities.tsx'
 import { Narrative } from './Narrative.tsx'
 import { useState, useMemo } from 'react'
@@ -8,6 +8,7 @@ import type { Conversation, Snapshot, Story } from './topics.ts'
 import { Media } from './Card.tsx'
 import { stamp } from './TimeMachine.tsx'
 import './briefing.css'
+import { DailyEdition, type EditionProps } from './DailyEdition.tsx'
 
 const link = { target: '_blank', rel: 'noreferrer' }
 const names = (posts: Story[]) =>
@@ -27,9 +28,11 @@ export function Briefing({
   explore,
   community,
   compare,
-}: Props & { community: boolean; compare: () => void }) {
+  editionProps,
+}: Props & { community: boolean; compare: () => void; editionProps: EditionProps }) {
+  const [daily, setDaily] = useState(!initial)
   const [selected, select] = useState(initial)
-  const briefs = useMemo(() => digest(data, initial), [data, initial])
+  const briefs = useMemo(() => daily || community ? [] : digest(data, initial), [daily, community, data, initial])
   const current = briefs.find((b) => b.group.key === selected) ?? briefs[0]
   const other = data.clusters
     .flatMap((c) => c.stories)
@@ -51,8 +54,13 @@ export function Briefing({
   return (
     <section className="emerging briefing" aria-label={community ? 'Compare' : 'Daily briefing'}>
       <div className="edition">
+        {!community && <div className="edition-tabs" role="group" aria-label="Briefing view">
+          <Tab aria-pressed={daily} onClick={() => setDaily(true)}>Edition</Tab>
+          <Tab aria-pressed={!daily} onClick={() => setDaily(false)}>Conversations</Tab>
+        </div>}
+        {!community && daily ? <DailyEdition {...editionProps} at={data.asOf}/> : <>
         <div className="dateline">
-          <h1>{community ? 'Compare' : 'Daily briefing'}</h1>
+          <h1>{community ? 'Compare' : 'Conversations'}</h1>
           <span>{data.asOf ? stamp.format(data.asOf) + ' · Past 24h' : 'Waiting for posts'}</span>
           <span>
             {community ? 'Feed samples' : data.discovery.scanned.toLocaleString() + ' posts sampled'}
@@ -114,6 +122,7 @@ export function Briefing({
             </div>
           </div>
         )}
+        </>}
       </div>
     </section>
   )

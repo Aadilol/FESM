@@ -4,19 +4,24 @@ import { offline } from './pulse.ts'
 
 export const ShareContext = createContext({ hours: 24, at: 0, section: 'All news', local: false, high: false, cross: false })
 
-type Props = { title: string; country?: string; story?: string; brief?: string; trace?: string }
-export function Share({ title, country, story, brief, trace }: Props) {
+type Props = { title: string; country?: string; story?: string; brief?: string; trace?: string; edition?: number; extended?: boolean }
+export function Share({ title, country, story, brief, trace, edition, extended }: Props) {
   const context = useContext(ShareContext)
   const [manual, setManual] = useState('')
   const [copied, setCopied] = useState(false)
   if (offline) return null
-  const label = story ? 'Share story' : country ? 'Share country' : trace ? 'Share trace' : 'Share brief'
+  const label = edition ? 'Share edition' : story ? 'Share story' : country ? 'Share country' : trace ? 'Share trace' : 'Share brief'
   async function share() {
     setManual('')
     const link = new URL('/', location.origin)
     const p = link.searchParams
-    p.set('hours', String(context.hours))
-    if (context.at) p.set('at', String(context.at))
+    if (edition) {
+      p.set('edition',String(edition))
+      if (extended) p.set('length','extended')
+    } else {
+      p.set('hours', String(context.hours))
+      if (context.at) p.set('at', String(context.at))
+    }
     if (country) p.set('country', country)
     if (story) p.set('story', shareId(story))
     if (brief) p.set('brief', shareId(brief))

@@ -1,0 +1,71 @@
+.edition-tabs, .daily-controls, .daily-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cell);
+}
+.edition-tabs {
+  border-bottom: 1px solid var(--line);
+  padding: var(--cell) var(--three);
+}
+.daily, .daily-empty {
+  font: 15px/1.4 var(--sans);
+  color: var(--ink);
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.daily-empty, .daily-head, .daily-front > *, .daily > section {
+  padding: var(--three);
+  min-width: 0;
+}
+.daily-head { justify-content: space-between; border-bottom: var(--edge); }
+.daily-length { white-space: nowrap; }
+.daily h1, .daily h2, .daily h3, .daily p, .daily-empty h1 {
+  margin: 0;
+  font: 600 22px/1.18 var(--sans);
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+main .daily h1 { font-size: 40px; margin-top: var(--cell); }
+.daily .daily-tag, .daily-options select {
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.daily .daily-tag { display: block; margin-bottom: var(--cell); }
+.daily p { font: 14px/1.45 var(--sans); letter-spacing: normal; margin-top: var(--cell); }
+.daily-options { display:grid; justify-items:end; gap:var(--cell); max-width:100%; }
+.daily-options select { padding-inline: var(--cell); min-height:40px; border:var(--edge); background:var(--paper); max-width:100%; }
+.daily-front { display:grid; grid-template-columns: 1.55fr 1fr; }
+.daily-front:not(:has(.daily-side > *)) { grid-template-columns:1fr; }
+.daily-side:empty { display:none; }
+.daily-side { border-left:1px solid var(--line); }
+.daily-side h2:not(:first-child) { margin-top:var(--three); }
+main .daily-hero h3 { font-size:clamp(24px,2.6vw,36px); line-height:1.1; }
+.daily article > a { display:block; }
+.daily article > a:hover h3 { color:var(--blue-1); }
+.daily .daily-hero .media { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; margin-bottom:var(--two); }
+.daily article .daily-controls { margin-top:var(--cell); }
+.daily .daily-controls .action.evolution-open { margin:0; }
+.daily > section { border-top:var(--edge); }
+.daily > section > .daily-controls { margin-top:var(--two); }
+.daily-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); column-gap:var(--three); }
+.daily-story, main .daily-missed {
+  padding-block:var(--two);
+  margin-top:var(--two);
+  border-top:1px solid var(--line);
+}
+.daily-story h3, main .daily-missed { font:600 18px/1.25 var(--sans); letter-spacing:-.02em; text-align:left; }
+main .daily-missed { width:100%; margin:0; }
+.daily-side > p { margin-bottom:var(--two); }
+.daily .daily-alert { padding:0 var(--three); }
+@media (max-width: 860px) {
+  .daily-front { grid-template-columns:1fr; }
+  .daily-side { border-left:0; border-top:var(--edge); }
+  .daily-options { justify-items:start; }
+  main .daily h1 { font-size:32px; }
+  .edition-tabs { padding-inline:var(--two); }
+  .daily-head, .daily-front > *, .daily > section { padding:var(--two); }
+  .daily-options .daily-controls { gap:0; }
+}

@@ -18,7 +18,7 @@ export function api(store: ReturnType<typeof openStore>, refreshOnRequest = fals
   let refreshing: Promise<void> | undefined
   return async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const path = req.url?.split('?', 1)[0]
-    if (path !== '/api/pulse' && path !== '/api/history' && path !== '/api/evolution') return next()
+    if (path !== '/api/pulse' && path !== '/api/history' && path !== '/api/evolution' && path !== '/api/editions') return next()
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     if (req.method !== 'GET') {
@@ -26,6 +26,15 @@ export function api(store: ReturnType<typeof openStore>, refreshOnRequest = fals
       return
     }
     try {
+      if (path === '/api/editions') {
+        const at = new URL(req.url!, 'http://localhost').searchParams.get('at')
+        if (at !== null && !/^[1-9]\d{12}$/.test(at)) {
+          res.writeHead(400).end('{"error":"Invalid edition"}')
+          return
+        }
+        res.end(JSON.stringify(store.editions(Number(at))))
+        return
+      }
       if (path === '/api/evolution') {
         const params = new URL(req.url!, 'http://localhost').searchParams
         const event = params.get('event') ?? ''

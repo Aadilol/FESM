@@ -1,6 +1,7 @@
 import { sourceHealth } from './source-health.ts'
 import { regional } from './regional.ts'
 import { eventHistory, eventLedger } from './event-ledger.ts'
+import { editionArchive } from './briefing-archive.ts'
 import { locate } from './events.ts'
 import { places } from './places.ts'
 import { summarize, sections, communities } from '../src/communities.ts'
@@ -43,6 +44,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
   const locations = places(db)
   const regionalNews = regional(db)
   const trackEvents = eventLedger(db, record)
+  const editions = editionArchive(db)
   let reports: Snapshot['news'],
     checked = 0
   let pendingLocations: Promise<void> | undefined
@@ -175,6 +177,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     )
     cached.shared = sharedPosts(posts, cached.discovery.groups)
     if (!record) return cached
+    editions.record(reports,now)
     // Keep live lookups for older groups available to the map while avoiding
     // repeated copies of unrelated bylines in every archived minute.
     const locationsAtCapture = Object.fromEntries(
@@ -186,6 +189,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
   return {
     healthy: () => Boolean(db.prepare('SELECT 1 FROM feeds LIMIT 1').get()),
     evolution: (event: string, at: number) => eventHistory(db, event, at),
+    editions: editions.read,
     archive: history.archive,
     selectHistory: history.select,
     historyPayloads: history.payloads,

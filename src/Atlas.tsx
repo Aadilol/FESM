@@ -56,6 +56,7 @@ function Wordmark() {
   )
 }
 const incoming = sharedView(new URLSearchParams(location.search))
+const editionLink = !incoming && new URLSearchParams(location.search).has('edition')
 const viewSize = () => [innerWidth, innerHeight]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export default function Atlas() {
@@ -87,7 +88,7 @@ export default function Atlas() {
     if (id < 1 && geographic) setZoom(1)
     if (id === country && !target && !city && id > 0) setZoom((z) => Math.max(z, 5))
   }
-  const [tab, setTab] = useState(views[0]),
+  const [tab, setTab] = useState(editionLink ? 'Briefing' : views[0]),
     [selected, select] = useState(-1),
     [target, setTarget] = useState<Conversation>(),
     [hover, preview] = useState(-1)
@@ -117,7 +118,7 @@ export default function Atlas() {
     changeTab('Briefing')
   }
   const [guide, setGuide] = useState(() =>
-    incoming || location.hash || localStorage.getItem('murmur-tour') ? -1 : 0,
+    incoming || editionLink || location.hash || localStorage.getItem('murmur-tour') ? -1 : 0,
   )
   const [hint, setHint] = useState(() => !localStorage.getItem('murmur-hint'))
   const { feedback, toggleFeedback, snapSound } = useFeedback()
@@ -764,7 +765,7 @@ export default function Atlas() {
   )
   return (
     <ShareContext.Provider value={{ hours: m.hours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
-    <EvolutionContext.Provider value={report => {m.pause(); showEvolution({report,at:asOf})}}>
+    <EvolutionContext.Provider value={(report, cutoff) => {m.pause(); showEvolution({report,at:cutoff ?? asOf})}}>
     <main
       data-dark={dark}
       data-paused={paused || !live}
@@ -982,7 +983,7 @@ export default function Atlas() {
                 'Drag to rotate. Pick a blue region to read its posts.',
                 'Compare topic size and growth, then open a region.',
                 'Drift visits active regions. Pause or skip a stop.',
-                'Read the evidence, trace a story or compare communities.',
+                  'Read the latest edition or open Conversations to trace a story.',
               ][guide]
             }
           </p>
@@ -1426,6 +1427,7 @@ export default function Atlas() {
       )}
       {(tab === 'Briefing' || tab === 'Compare') && (
         <Briefing
+          editionProps={{live, news:pulse.data.news, visit, focusReport}}
           key={tab + (briefKey ?? '')}
           community={tab === 'Compare'}
           compare={() => changeTab('Compare')}
