@@ -31,6 +31,8 @@ FESM_BACKUP_KEEP=7
 
 ## Release process
 
+Deployments start disabled. Once both hosts and environment secrets are ready, set the GitHub Actions repository variable `DEPLOY_ENABLED` to `true` before the next main push. Checks still run while deployment is disabled.
+
 - Pull requests run tests, a compiled smoke check on an empty staging archive, the release simulation, Compose validation and a Docker build. They have no deployment step.
 - Main pushes also archive the image for seven days and automatically deploy staging. SSH transports the image and configuration. The server validates Caddy, waits for Compose health checks, probes six internal routes and checks the collector. It expects unauthenticated HTTPS to return 401 on staging. Sign in and check the globe, shared story, history and mobile layout.
 - To ship, open **Actions → FESM release → Run workflow** on main. Enter the numeric ID from the successful staging run URL after /actions/runs/. Approve the production environment if configured. Promotion requires the same main commit and downloads that run's application image. Production expects HTTPS health to return 200. If main has advanced, check the newer staging run. If the artifact expired, push a new reviewed revision.
