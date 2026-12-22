@@ -11,8 +11,8 @@ function connect(server: ViteDevServer | PreviewServer) {
 }
 export default defineConfig({
   server: {
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.murmur*/**'] },
-    watch: { ignored: ['**/.murmur*/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.murmur*/**', '**/backups/**', '**/*.sqlite*', '**/*.partial*'] },
+    watch: { ignored: ['**/.murmur*/**', '**/backups/**', '**/*.sqlite*', '**/*.partial*'] },
   },
   plugins: [{ name: 'fesm-feed', configureServer: connect, configurePreviewServer: connect }],
 })

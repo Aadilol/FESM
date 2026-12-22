@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "backup": "node --env-file-if-exists=.env.server server/backup-cli.ts save",
+    "backup:list": "node --env-file-if-exists=.env.server server/backup-cli.ts list",
+    "backup:verify": "node --env-file-if-exists=.env.server server/backup-cli.ts verify",
+    "backup:restore": "node --env-file-if-exists=.env.server server/backup-cli.ts restore",
+    "backup:status": "node --env-file-if-exists=.env.server server/backup-cli.ts status",
+    "backup:schedule": "node --env-file-if-exists=.env.server server/backup-cli.ts schedule",
     "start": "node --env-file-if-exists=.env.server server/start.ts",
     "environment": "node scripts/environment.mjs",
     "dev:staging": "node scripts/staging.mjs",

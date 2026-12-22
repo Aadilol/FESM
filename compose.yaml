@@ -38,6 +38,29 @@ services:
       - news:/app/.murmur-production
     restart: unless-stopped
     stop_grace_period: 190s
+  backup:
+    build: .
+    command: ["node", "server/backup-cli.ts", "schedule"]
+    init: true
+    depends_on:
+      collector:
+        condition: service_healthy
+    environment:
+      FESM_ENV: production
+      FESM_BACKUP_KEEP: "${FESM_BACKUP_KEEP:-7}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    volumes:
+      - news:/app/.murmur-production:ro
+      - archives:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "server/backup-cli.ts", "status"]
+      interval: 5m
+      timeout: 10s
+      retries: 2
+    restart: unless-stopped
+    stop_grace_period: 190s
   proxy:
     image: caddy:2-alpine
     environment:
@@ -55,5 +78,8 @@ services:
     restart: unless-stopped
 volumes:
   news:
+    name: ${FESM_NEWS_VOLUME:-${COMPOSE_PROJECT_NAME}_news}
+  archives:
+    name: ${FESM_ARCHIVE_VOLUME:-${COMPOSE_PROJECT_NAME}_archives}
   certificates:
   config:

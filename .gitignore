@@ -7,6 +7,9 @@ dist/
 *.sqlite
 *.sqlite-*
 *.sqlite3
+*.sqlite.gz
+*.partial
+*.partial.gz
 *.db
 *.db-*
 *.pem

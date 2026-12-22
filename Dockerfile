@@ -13,7 +13,7 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force && \
-    mkdir .murmur-production .murmur-staging && chown node:node .murmur-production .murmur-staging
+    mkdir .murmur-production .murmur-staging backups && chown node:node .murmur-production .murmur-staging backups
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY src ./src

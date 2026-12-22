@@ -60,6 +60,10 @@ Validate with `docker compose -p fesm config --quiet` and build with `docker com
 
 Keep the project name fixed across releases to reuse the news and certificate volumes. The first production volume starts empty. Never use down -v on that project unless intentionally deleting its data. Take a verified backup before updates. Allow 190 seconds for shutdown to drain requests and finish pending work. Use a different host or isolated stack and storage for staging.
 
+## Backups and recovery
+
+See [the recovery runbook](RECOVERY.md) for scheduling, verification, retention, restoration and rollback.
+
 ## Production security
 
 Only Caddy should publish ports. Compose configures Caddy to overwrite X-FESM-Client with the immediate peer IP and sets FESM_TRUST_CADDY=1 on the private app service. Leave this variable unset for direct Node connections. If another proxy or CDN is added, review the address configuration first. Requests from a shared IP share a budget.
