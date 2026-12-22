@@ -18,7 +18,7 @@ const pages = new Map([
     <h2>Collection and grouping</h2>
     <p>We check feeds on individual schedules. Similar titles, shared names, publication times and locations help us group reports. A local MiniLM model also compares the meaning of headlines to find conversations across feeds. Grouping can miss connections or merge separate events.</p>
     <h2>Reading the map</h2>
-    <p>In Geographic news, location means where a report places an event. Origins estimates where the earliest observed conversation came from, sometimes using a publisher or public profile. Open the location evidence to check the basis.</p>
+    <p>In Geographic news, location means where a report places an event. Open the location evidence to check the basis.</p>
     <p>In Semantic, cluster size reflects activity. In Topics, larger tiles represent more posts and colour reflects growth. Blue tones reverse in dark mode. Open the question mark on each view for its legend.</p>
     <h2>Ranking and evidence</h2>
     <p>Recency, independent publisher coverage, impact cues and regional spread influence news ranking. We reduce repeats and balance publishers and categories. These scores measure attention. They cannot verify a claim or establish public opinion.</p>

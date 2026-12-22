@@ -1,4 +1,4 @@
-import { countryAt, landAt } from './geography.ts'
+import { countryAt, landAt, flatRow } from './geography.ts'
 import { project, sphere, randomSource } from './geometry.ts'
 import map from './map.json' with { type: 'json' }
 import type { Cluster } from './topics.ts'
@@ -63,18 +63,19 @@ export function paint(
     const half = r / c
     const cells = clusters.map(() => [] as { x: number; y: number; d: number }[])
     const borders = new Map<number, number>()
-    for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++)
+    for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++) {
+      const row = l.flat ? flatRow((j+0.5)/half,pitch) : undefined
+      if (l.flat && !row) continue
       for (let i = Math.max(-half, -cx / c); i < Math.min(half, (w - cx) / c); i++) {
         const u = (i + 0.5) / half,
           v = (j + 0.5) / half,
           z2 = 1 - u * u - v * v
-        const lat = pitch - v * Math.PI
-        if (l.flat ? Math.abs(lat)>Math.PI/2 : z2 < 0) continue
+        if (row ? Math.abs(u)>row.width : z2 < 0) continue
         const z = l.flat ? 1 : Math.sqrt(z2),
           x = cx + i * c,
           y = cy + j * c
         if (earth) {
-          const id = l.flat ? landAt(u*Math.PI-yaw,lat) : countryAt(u, v, z, yaw, pitch)
+          const id = row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
           borders.set(key(x, y), id)
           if (!id) {
             rect(x, y, c, c, blue[0], 0.34)
@@ -121,6 +122,7 @@ export function paint(
         if (selected >= 0 && selected !== id) continue
         cells[id].push({ x, y, d: d / limit })
       }
+    }
     for (const [id, list] of cells.entries()) {
       const t = clusters[id],
         history = t.history

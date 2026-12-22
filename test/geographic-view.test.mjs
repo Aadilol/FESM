@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {countries, flatPoint, landAt, rad} from '../src/geography.ts'
+import {countries, flatPoint, flatRow, landAt, rad} from '../src/geography.ts'
 import {areas, continentByCode, localPerspective, localPublishers, regional} from '../src/regions.ts'
 import {feeds} from '../server/regional.ts'
 import {publisherCountry} from '../server/editions.ts'
@@ -33,11 +33,22 @@ test('flat pins and country raster agree after moving the camera across the date
     const yaw=179*rad, pitch=32*rad
     const {x,y}=flatPoint(lon,lat,yaw,pitch)
     assert.ok(Math.abs(x)<=1)
-    assert.equal(countries[landAt(x*Math.PI-yaw,pitch-y*Math.PI)].code,code)
+    const row=flatRow(y,pitch)
+    assert.equal(countries[landAt(x*Math.PI/row.width-yaw,row.lat)].code,code)
   }
   assert.ok(Math.abs(flatPoint(-179,0,-179*rad,0).x-2/180)<1e-10)
 })
-test('regions share a single country assignment and filter both news and origins',()=>{
+test('Equal Earth map preserves relative area and bounds the poles',()=>{
+  const ratio = lat=>{
+    const dx=flatPoint(.001,lat,0,0).x
+    const dy=flatPoint(0,lat-.001,0,0).y-flatPoint(0,lat+.001,0,0).y
+    return dx*dy/Math.cos(lat*rad)
+  }
+  for (const lat of [30,60,85]) assert.ok(Math.abs(ratio(lat)/ratio(0)-1)<1e-6)
+  assert.ok(flatPoint(180,90,0,0).x<.7)
+  assert.equal(flatRow(.6,0),undefined)
+})
+test('regions share a single country assignment and filter geographic reports',()=>{
   const codes=areas.filter(a=>a.parent).flatMap(a=>a.codes)
   assert.equal(new Set(codes).size,codes.length)
   assert.equal(continentByCode.get('TT'),'Americas')

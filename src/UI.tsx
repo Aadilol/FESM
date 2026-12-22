@@ -54,16 +54,10 @@ const guides: Record<string, string[]> = {
     'Conversations includes original posts and narrative comparisons.',
   ],
   News: [
-    'News maps the reported event. Origins maps the earliest observed conversation.',
+    'Globe shows a rotating Earth. Map uses the Equal Earth projection.',
     'Deeper blue means more top stories. Orange marks multiple publishers or a WHO bulletin.',
-    'Use Regions for subregions and publisher gaps. Zoom to Country or choose a mapped city.',
+    'Choose regions and subregions in Filters. Zoom to Country or choose a mapped city.',
     'Replay shows only regional reports collected by that time.',
-  ],
-  Geographic: [
-    'Each conversation uses its earliest observed post across snapshots in range.',
-    'Filter to author profiles to exclude repository owners and publishers. The actual posting location may differ.',
-    'Deeper blue marks more mapped conversations. Orange marks rising activity.',
-    'Drag to rotate, scroll to zoom or choose a country to inspect its evidence.',
   ],
   Globe: [
     'Each landmass represents a topic.',

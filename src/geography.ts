@@ -27,9 +27,30 @@ export function countryAt(u: number, v: number, z: number, yaw: number, pitch: n
   const lat = Math.asin(Math.min(1, Math.max(-1, z * d - v * c)))
   return landAt(lon,lat)
 }
+// Equal Earth (Šavrič, Patterson & Jenny). Normalize the equatorial half-width to 1.
+const m = Math.sqrt(3)/2, a = 1.340264, b = -0.081106, d = 0.000893, e = 0.003796
+const unit = m*a/Math.PI
+function ordinate(t:number) {
+  return t*(a+b*t*t+d*t**6+e*t**8)
+}
+function derivative(t:number) {
+  return a+3*b*t*t+7*d*t**6+9*e*t**8
+}
+const theta = (lat:number) => Math.asin(m*Math.sin(lat))
+const breadth = (t:number) => a*Math.cos(t)/derivative(t)
+const pole = ordinate(Math.PI/3)
 export function flatPoint(lon:number,lat:number,yaw:number,pitch:number) {
-  const angle = lon * rad + yaw
-  return {x:Math.atan2(Math.sin(angle),Math.cos(angle))/Math.PI, y:(pitch-lat*rad)/Math.PI,z:1}
+  const angle = lon * rad + yaw, t = theta(lat*rad)
+  return {x:Math.atan2(Math.sin(angle),Math.cos(angle))*breadth(t)/Math.PI,
+    y:(ordinate(theta(pitch))-ordinate(t))*unit,z:1}
+}
+// Invert once per pixel row. Outside the curved meridians the canvas stays blank.
+export function flatRow(v:number,pitch:number) {
+  const y = ordinate(theta(pitch))-v/unit
+  if (Math.abs(y)>pole+1e-12) return
+  let t = y/a
+  for (let i=0;i<5;i++) t -= (ordinate(t)-y)/derivative(t)
+  return {lat:Math.asin(clamp(Math.sin(t)/m,-1,1)), width:breadth(t)}
 }
 export function landAt(lon:number,lat:number) {
   return grid[

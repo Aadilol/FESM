@@ -2,9 +2,9 @@
 
 ## Geographic view
 
-Choose Geographic, then Globe or Map. The flat equirectangular view wraps longitude and shares the globe’s country grid, camera and story selection. Drag to pan, pinch or scroll to zoom, or focus the canvas and use the arrow and plus/minus keys. Country edges strengthen at higher zoom. Small islands may only have pins at the available resolution.
+Choose Geographic, then Globe or Map in the bottom controls. The flat Equal Earth view wraps longitude and shares the globe’s country grid, camera and story selection. Drag to pan, pinch or scroll to zoom, or focus the canvas and use the arrow and plus/minus keys. Country edges strengthen at higher zoom. Small islands may only have pins at the available resolution.
 
-Regions filters News and Origins by continent or subregion. Choose World to clear the geographic scope. Coverage gaps lists countries with zero or one known local publisher among configured regional feeds. Multiple BBC channels count once. Temporary feed failures do not change this count. Unassigned outlets are excluded. This measures FESM’s current monitoring, independent of historical story volume.
+Open Global headlines → Filters to choose a region and subregion. World clears the region. Click water or empty canvas to leave a country or city and return to the current overview.
 
 At country scale, outlined squares use GeoNames city coordinates for reports with a location cue. Choose a city from country news to reach overlapping markers. Local perspective promotes domestic publishers while keeping international accounts and the original event scores. Local publishers only remains a separate filter.
 
@@ -112,19 +112,13 @@ Only Caddy should publish ports. Compose configures Caddy to overwrite X-FESM-Cl
 
 ## Country news
 
-Globe → Geographic opens News. This layer samples 99 regional and specialist feeds, including WHO Disease Outbreak News. It ranks up to five stories per country by distinct publisher coverage, event keywords, official WHO reporting and freshness. Similar titles can be combined. The model uses English headlines and summaries, so coverage is uneven and a place can be misidentified. The Origins layer remains available separately.
+Globe → Geographic opens News. This layer samples 99 regional and specialist feeds, including WHO Disease Outbreak News. It ranks up to five stories per country by distinct publisher coverage, event keywords, official WHO reporting and freshness. Similar titles can be combined. The model uses English headlines and summaries, so coverage is uneven and a place can be misidentified.
 
 **Local publishers only** limits results to publishers serving the event country. The publisher’s home market never supplies a missing event location. The 71 additional English-language feeds are listed in `server/editions.ts` and refreshed every 30 minutes. They use the publishers' own English coverage, with a text check for mixed-language feeds. A match indicates where the outlet is based or focused, not whether a journalist was physically present.
 
 The server keeps a rolling seven-day cache. Replay excludes reports collected after the cursor. Run `npm run news` to check due feeds independently of the main collector. The timeline histogram continues to describe overall post activity.
 
 The bundled city lookup adapts [GeoNames cities15000](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It keeps city and ASCII names with a single country match in the dataset and separately includes capital coordinates for 22 small island countries missing from the land polygons. Run `node scripts/geonames.mjs --update` to refresh it with Node and tar.
-
-## Geographic origins
-
-In Globe, choose Geographic → Origins. Each conversation uses its earliest observed post across snapshots in the selected range. A newer, better-located post cannot displace an earlier one. Open Location evidence for counts or switch on Author profiles only to hide publisher and repository estimates. These are country estimates, not verified posting locations.
-
-The collector reads explicit Mastodon account fields, DEV profile locations, GitHub profiles linked by the DEV author, and GitHub repository owner locations. It uses the DEV byline when an organization publishes an article. Publisher estimates use known feeds and a curated domain list. No IP, profile bio, headline, posting hour, language or platform headquarters is used to guess a country. Only country codes and evidence types are cached against public account or post identifiers. Raw profile location strings are discarded. Lookup results expire after seven days, misses after a day. Saved replay snapshots preserve estimates available at capture time.
 
 ## Run locally
 

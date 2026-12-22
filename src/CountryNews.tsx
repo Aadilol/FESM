@@ -6,7 +6,7 @@ import { Media } from './Card.tsx'
 import { Clock, ageText, useAge } from './pulse.ts'
 import { useMemo, useEffect, useState, useRef } from 'react'
 import { countries } from './geography.ts'
-import { localPerspective } from './regions.ts'
+import { localPerspective, areas, type Area } from './regions.ts'
 import {
   headlineIndex,
   splitHeadlines,
@@ -20,7 +20,7 @@ import { Chip, Button, Link, Disclosure } from './UI.tsx'
 
 const countryName = (code?: string) => countries.find((c) => c.code === code)?.name ?? code ?? 'Unknown'
 export function CountryNews({
-  area,localSources,chooseCity,
+  area,changeArea,localSources,chooseCity,
   latest,
   sort,
   inView,
@@ -54,7 +54,8 @@ export function CountryNews({
   filter,
   mobile,
 }: {
-  area?:string
+  area?:Area
+  changeArea:(value?:Area)=>void
   localSources?:number
   chooseCity:(target?:{name:string;point:[number,number]})=>void
   latest: boolean
@@ -91,6 +92,7 @@ export function CountryNews({
   filter: (s: string) => void
   mobile: boolean
 }) {
+  const parent = area?.parent || area?.name || ''
   const [limit, more] = useState(30)
   const sharedCountry = new URLSearchParams(location.search)
   const [chosen, jump] = useState(headline)
@@ -242,7 +244,7 @@ export function CountryNews({
           onClick={() => fold(false)}
           aria-label="Expand Global Headlines"
         >
-          +<span>{area ?? 'Global headlines'}</span>
+          +<span>Global headlines</span>
         </button>
       ) : (
         <section
@@ -269,25 +271,14 @@ export function CountryNews({
                       preview(-1)
                     }}
                   >
-                    {area ? 'Region' : 'Global'}
+                    Global
                   </Chip>
                   <Chip aria-pressed={inView} onClick={() => switchTab(true)}>
                     In view
                   </Chip>
                 </div>
               ) : (
-                <div className="head-title">
-                  <h2>{area ?? 'Global headlines'}</h2>
-                  <button
-                    aria-label="Collapse Global Headlines"
-                    onClick={() => {
-                      preview(-1)
-                      fold(true)
-                    }}
-                  >
-                    −
-                  </button>
-                </div>
+                <PanelTitle global collapse={()=>{preview(-1);fold(true)}}/>
               )}
               {!localTab && (
                 <div className="head-tabs">
@@ -299,11 +290,23 @@ export function CountryNews({
                   </Chip>
                 </div>
               )}
-              <details className="head-filters">
+              <details className="head-filters" data-region={!!area}>
                 <summary>
-                  Filters{section !== 'All news' ? ' · ' + section : ''}
+                  Filters{area && ' · ' + area.name}{section !== 'All news' ? ' · ' + section : ''}
                   {localOnly || highOnly || crossOnly ? ' · Active' : ''}
                 </summary>
+                <select
+                  aria-label="Region" value={parent}
+                  onChange={e=>changeArea(areas.find(a=>a.name===e.target.value))}
+                >
+                  <option value="">All regions</option>
+                  {areas.filter(a=>!a.parent).map(a=><option key={a.name}>{a.name}</option>)}
+                </select>
+                {parent && <select aria-label="Subregion" value={area?.name}
+                  onChange={e=>changeArea(areas.find(a=>a.name===e.target.value))}>
+                  <option value={parent}>All subregions</option>
+                  {areas.filter(a=>a.parent===parent).map(a=><option key={a.name}>{a.name}</option>)}
+                </select>}
                 <select
                   aria-label="Filter global and visible news"
                   value={section}
@@ -480,12 +483,18 @@ export function CountryNews({
       {!mobile && !rows && (
         <>
           {rightClosed?<button className="restore-global restore-view" aria-label="Expand In View" onClick={()=>hideView(false)}>+<span>In view</span></button>:<>
-          <div className="in-view-title">In view<button aria-label="Collapse In View" onClick={()=>{show('');preview(-1);hideView(true)}}>−</button></div>
+          <div className="in-view-title"><PanelTitle collapse={()=>{show('');preview(-1);hideView(true)}}/></div>
           {deck ?? empty}</>}
         </>
       )}
     </>
   )
+}
+function PanelTitle({global=false,collapse}:{global?:boolean;collapse:()=>void}) {
+  return <div className="head-title">
+    <h2>{global ? 'Global headlines' : 'In view'}</h2>
+    <button aria-label={global ? 'Collapse Global Headlines' : 'Collapse In View'} onClick={collapse}>−</button>
+  </div>
 }
 function Picture({ story }: { story: EventStory }) {
   const [failed, fail] = useState<string[]>([])

@@ -7,7 +7,7 @@ import { summarizeHealth } from './health.ts'
 import { newsByCountry, reportKey, type NewsReport } from './news.ts'
 import { EvolutionContext, EvolutionPanel } from './EvolutionPanel.tsx'
 import { Geographic } from './Geographic.tsx'
-import { type Origin, origins, profileOrigins, countries, rad, earthCenter } from './geography.ts'
+import { countries, rad, earthCenter } from './geography.ts'
 import { regional, localPublishers, type Area } from './regions.ts'
 import { tree } from './treemap.ts'
 import { views, Help, Tab, Button, Disclosure, Tooltip } from './UI.tsx'
@@ -68,11 +68,9 @@ export default function Atlas() {
     [healthOpen, showHealth] = useState(false),
     [search, setSearch] = useState(false),
     [query, filter] = useState('')
-  const [profilesOnly, setProfilesOnly] = useState(false)
   const [crossOnly, setCrossOnly] = useState(false)
   const [highOnly, setHighOnly] = useState(false)
   const [localOnly, setLocalOnly] = useState(false)
-  const [showNews, setNews] = useState(true)
   const [section, setSection] = useState('All news')
   const [earthMode, setEarth] = useState(false)
   const [area,setArea] = useState<Area>()
@@ -168,23 +166,14 @@ export default function Atlas() {
     ? pulse.data.news?.map(r => [reportKey(r.url),r] as const) : []),[evolution,pulse.data.news])
   const allNews = useMemo(
     () =>
-      geographic && showNews
+      geographic
         ? newsByCountry(pulse.data.news ?? [], asOf, m.hours, section, localOnly, highOnly, crossOnly)
         : undefined,
-    [geographic, showNews, pulse.data.news, asOf, m.hours, section, localOnly, highOnly, crossOnly],
-  )
-  const allOrigins = useMemo(
-    () => (geographic && !showNews ? origins(data, m.frames, m.start) : new Map<number, Origin[]>()),
-    [geographic, showNews, data, m.frames, m.start],
-  )
-  const unscopedOrigins = useMemo(
-    () => (profilesOnly ? profileOrigins(allOrigins) : allOrigins),
-    [profilesOnly, allOrigins],
+    [geographic, pulse.data.news, asOf, m.hours, section, localOnly, highOnly, crossOnly],
   )
   const news = useMemo(()=>allNews && regional(allNews,area),[allNews,area])
-  const originMap = useMemo(()=>regional(unscopedOrigins,area),[unscopedOrigins,area])
   const publishers = useMemo(()=>pulse.data.health?.regional && localPublishers(pulse.data.health.regional),[pulse.data.health])
-  const earth = geographic ? (news ?? originMap) : undefined
+  const earth = news
   const activeCountry = earth?.has(country) ? country : -1
   const [homeLon, homeLat] = useMemo(() => earthCenter(earth), [earth])
   const tracking = useMemo(() => trackConversation(m.frames, target), [m.frames, target])
@@ -455,7 +444,6 @@ export default function Atlas() {
     setArea(undefined)
     changeTab('Globe')
     setEarth(true)
-    setNews(true)
     setSection('All news')
     setHighOnly(false)
     setLocalOnly(false)
@@ -825,7 +813,7 @@ export default function Atlas() {
         tabIndex={tab === 'Globe' ? 0 : undefined}
         aria-hidden={tab !== 'Globe'}
         role="group"
-        aria-description={l.flat ? 'Arrow keys pan. Plus and minus zoom. Choose Regions to explore countries.' : 'Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region.'}
+        aria-description={l.flat ? 'Arrow keys pan. Plus and minus zoom. Use Filters to explore countries.' : 'Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region.'}
         aria-label={geographic ? flat ? 'Interactive world map' : 'Interactive Earth globe' : 'Interactive topic globe'}
         onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) scale(Math.exp(-e.deltaY * 0.001)) }}
         onPointerLeave={() => preview(-1)}
@@ -865,12 +853,13 @@ export default function Atlas() {
         }}
         onPointerCancel={(e) => touch.current.delete(e.pointerId)}
         onPointerUp={(e) => {
-          touch.current.delete(e.pointerId)
+          if (!touch.current.delete(e.pointerId)) return
           if (!moved.current) {
             snapSound(e.pointerType === 'touch')
             const id = hit.current(e.clientX, e.clientY) ?? -1
             if (geographic) {
               if (id > 0) setCountry(id)
+              else if (activeCountry > 0) { preview(-1); setCountry(-1) }
             } else pick(id)
           }
         }}
@@ -977,8 +966,7 @@ export default function Atlas() {
       <div className="bar-title">
         {live && !trace && !offline && !pulse.error && (tab === 'Globe' || tab === 'Briefing') &&
           <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={focusReport}/>}
-        <span className="prose">Timeline · Showing: past {m.hours === 168 ? '7d' : m.hours + 'h'}</span>
-        <Help view={news ? 'News' : geographic ? 'Geographic' : tab} />
+        <Help view={geographic ? 'News' : tab} />
       </div>
       {!pulse.ready && !pulse.error && !offline && (
         <div className="tip" role="status">
@@ -1060,19 +1048,14 @@ export default function Atlas() {
       {earth && (
         <>
           <Geographic
-            tools={{area, publishers, counts:allNews ?? unscopedOrigins,
-              projectFlat:value=>{preview(-1);setFlat(value)},
-              changeArea:(value,id)=>{
-                preview(-1)
-                setCountry(id ?? -1)
-                setArea(value && {...value})
-                fold(false)
-                if (!value && !id) {
-                  setZoom(1)
-                  camera(flat?[0,0]:[-homeLon,homeLat])
-                }
-              }}}
-            key={news ? 'news' : activeCountry}
+            area={area}
+            changeArea={value=>{
+              preview(-1)
+              setCountry(-1)
+              setArea(value)
+              if (!value) setZoom(1)
+            }}
+            publishers={publishers}
             rightClosed={rightClosed} hideView={hideView}
             folded={leftClosed}
             fold={fold}
@@ -1082,7 +1065,6 @@ export default function Atlas() {
               setCountry(id)
               setHeadline(url)
             }}
-            earth={originMap}
             hours={m.hours}
             news={news}
             asOf={asOf}
@@ -1111,20 +1093,6 @@ export default function Atlas() {
               preview(-1)
               if (city) setCountry(country)
             }}
-            changeLayer={(value) => {
-              if (value !== showNews) {
-                setCountry(-1)
-                preview(-1)
-                setNews(value)
-              }
-            }}
-            all={regional(allOrigins,area)}
-            profilesOnly={profilesOnly}
-            toggle={() => {
-              setCountry(-1)
-              preview(-1)
-              setProfilesOnly(!profilesOnly)
-            }}
             l={l}
             yaw={yaw}
             pitch={pitch}
@@ -1138,25 +1106,12 @@ export default function Atlas() {
             }}
             hover={hover}
             preview={preview}
-            brief={({ group, snapshot }) => {
-              if (snapshot !== data) {
-                setLive(false)
-                m.jump(snapshot.asOf)
-              }
-              readBrief(group)
-            }}
-            trace={({ group, snapshot }) => {
-              m.pause()
-              setTrace({
-                snapshot,
-                frames: m.frames.filter((f) => f.asOf <= snapshot.asOf),
-                initial: group,
-                topic: -1,
-                replay: snapshot !== data || !live,
-              })
-            }}
           />
           <div className={'earth-scale'+(mapOnly?' dock-scale':'')} style={wideMap&&!mapOnly?{left:l.cx}:undefined} role="group" aria-label="Map scale">
+            <div role="group" aria-label="Projection" className="projection">
+              <button aria-pressed={!flat} onClick={()=>{preview(-1);setFlat(false)}}>Globe</button>
+              <button aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</button>
+            </div>
             <button aria-label="Zoom out" onClick={() => scale(1 / 1.5)}>
               −
             </button>

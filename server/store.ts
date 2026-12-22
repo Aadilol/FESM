@@ -3,7 +3,6 @@ import { regional } from './regional.ts'
 import { eventHistory, eventLedger } from './event-ledger.ts'
 import { editionArchive } from './briefing-archive.ts'
 import { locate } from './events.ts'
-import { places } from './places.ts'
 import { summarize, sections, communities } from '../src/communities.ts'
 import { sharedPosts } from '../src/origin.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -41,21 +40,14 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
  );
  `)
   const index = schedule(db, semantic)
-  const locations = places(db)
   const regionalNews = regional(db)
   const trackEvents = eventLedger(db, record)
   const editions = editionArchive(db)
   let reports: Snapshot['news'],
     checked = 0
-  let pendingLocations: Promise<void> | undefined
   async function updateIndex(now: number, force = false) {
     await index.run(now, force)
-    if (!semantic) return
-    pendingLocations ??= locations.refresh(index.snapshot(now).groups, now).finally(() => {
-      cached = undefined
-      pendingLocations = undefined
-    })
-    await pendingLocations
+    cached = undefined
   }
   const history = openHistory(db)
   const init = db.prepare('INSERT OR IGNORE INTO feeds(name) VALUES(?)')
@@ -82,7 +74,6 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
       if (!posts.length) throw Error('No entries')
       db.exec('BEGIN IMMEDIATE')
       try {
-        locations.ingest(posts, now)
         for (const p of posts) put.run(name, p.url, p.title, p.published, p.tags, p.discussion ?? null)
         for (const p of posts) if (p.image) photo.run(p.url, p.image, p.published)
         db.prepare('DELETE FROM media WHERE published<?').run(now - 30 * 86400000)
@@ -166,7 +157,6 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
       clusters: rank(posts, now),
       discovery: index.snapshot(now),
     }
-    cached.locations = locations.snapshot(now)
     const urls = new Set(cached.discovery.groups.flatMap((g) => g.stories.map((p) => p.url)))
     cached.excerpts = Object.fromEntries(
       db
@@ -178,12 +168,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     cached.shared = sharedPosts(posts, cached.discovery.groups)
     if (!record) return cached
     editions.record(reports,now)
-    // Keep live lookups for older groups available to the map while avoiding
-    // repeated copies of unrelated bylines in every archived minute.
-    const locationsAtCapture = Object.fromEntries(
-      Object.entries(cached.locations).filter(([key, entry]) => entry.code || urls.has(key.slice(5))),
-    )
-    history.record({ ...cached, health: undefined, locations: locationsAtCapture, news: undefined, media: undefined })
+    history.record({ ...cached, health: undefined, news: undefined, media: undefined })
     return cached
   }
   return {
@@ -203,7 +188,6 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     async close() {
       await Promise.allSettled(pending.values())
       await index.wait()
-      await pendingLocations
       await regionalNews.wait()
       db.close()
     },
