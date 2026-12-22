@@ -1542,3 +1542,9 @@ main .news-panel details p a { display: inline-flex; align-items: center; }
   main [aria-pressed=true], main [aria-current=page] { outline: 2px solid Highlight; outline-offset: -3px; }
   main :focus-visible { outline-color: Highlight !important; }
 }
+
+main .info-links a { display:flex; min-height: 44px; align-items:center; color:var(--blue-1); text-decoration:none; }
+main button.share-link { min-height:40px; padding:0 var(--cell); width:auto; white-space:nowrap; color:var(--blue-1); }
+main .share-field { width:100%; max-width:100%; color:var(--ink); background:var(--paper); font:16px var(--sans); }
+main .origin-top, main .brief-actions { flex-wrap:wrap; }
+main .origin-top .share-link { margin-left:auto; }

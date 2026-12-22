@@ -1,3 +1,6 @@
+import { shareId, sharedView } from './share.ts'
+import { ShareContext } from './Share.tsx'
+import { analyze } from './brief.ts'
 import { useFeedback } from './feedback.ts'
 import { SourceHealth } from './SourceHealth.tsx'
 import { summarizeHealth } from './health.ts'
@@ -50,6 +53,7 @@ function Wordmark() {
     </svg>
   )
 }
+const incoming = sharedView(new URLSearchParams(location.search))
 const viewSize = () => [innerWidth, innerHeight]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export default function Atlas() {
@@ -110,7 +114,7 @@ export default function Atlas() {
     changeTab('Briefing')
   }
   const [guide, setGuide] = useState(() =>
-    location.hash || localStorage.getItem('murmur-tour') ? -1 : 0,
+    incoming || location.hash || localStorage.getItem('murmur-tour') ? -1 : 0,
   )
   const [hint, setHint] = useState(() => !localStorage.getItem('murmur-hint'))
   const { feedback, toggleFeedback, snapSound } = useFeedback()
@@ -147,7 +151,7 @@ export default function Atlas() {
   const [picker, setPicker] = useState(false)
   const [trace, setTrace] = useState<Session>()
   const pulse = usePulse(!!trace),
-    m = useTimeMachine(live && !trace),
+    m = useTimeMachine(live && !trace, incoming?.hours),
     data = live ? pulse.data : (m.moment ?? pulse.data)
   const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
   const { clusters, discovery, asOf } = data
@@ -188,6 +192,46 @@ export default function Atlas() {
       replay: !live,
     })
   }
+  const handled = useRef(false)
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    if (!incoming || handled.current || !pulse.data.asOf || m.loading) return
+    const { at, hours, country, story, brief, trace, section, local, high, cross } = incoming
+    if ((at || trace) && !m.first && !m.error) return
+    handled.current = true
+    const snapshot = at ? m.frames[frameAt(m.frames, at)] : pulse.data
+    if (!snapshot || (at && (snapshot.asOf > at || at - snapshot.asOf > 30 * 60000))) {
+      notify('This moment is no longer available. Showing the live globe.')
+      return
+    }
+    if (country) {
+      const id = countries.findIndex(c => c.code === country)
+      const available = newsByCountry(pulse.data.news ?? [], snapshot.asOf, hours, section, local, high, cross).get(id)
+      const report = story && available?.flatMap(s => s.reports).find(r => shareId(r.url) === story)
+      if (!available?.length || (story && !report)) {
+        notify('This coverage is outside the available window. Showing global headlines.')
+        setEarth(true)
+        return
+      }
+      setEarth(true)
+      setSection(section)
+      setLocalOnly(local)
+      setHighOnly(high)
+      setCrossOnly(cross)
+      setCountry(id)
+      if (report) setHeadline(report.url)
+    } else {
+      const group = snapshot.discovery.groups.find(g => shareId(g.key) === (brief || trace))
+      if (!group || (brief && !analyze(group, snapshot.asOf))) {
+        notify('This conversation is no longer available. Showing the live globe.')
+        return
+      }
+      if (brief) readBrief(group)
+      else setTrace({ snapshot, frames: m.frames.filter(f => f.asOf <= snapshot.asOf),
+        initial: group, topic: -1, replay: !!at })
+    }
+    if (at) { setLive(false); m.jump(snapshot.asOf) }
+  }, [pulse.data, m.first, m.frames, m.loading, m.error])
   function closeTrace() {
     history.replaceState(null, '', location.pathname + location.search)
     setTrace(undefined)
@@ -223,7 +267,7 @@ export default function Atlas() {
         }
       } else if (!location.hash) setTrace(undefined)
     }
-    if (!trace && !m.loading && (m.frames.length || m.error)) route()
+    if (!trace && location.hash.startsWith('#trace=') && !m.loading && (m.frames.length || m.error)) route()
     window.addEventListener('hashchange', route)
     return () => window.removeEventListener('hashchange', route)
   }, [discovery.groups, m.frames, m.loading])
@@ -694,6 +738,7 @@ export default function Atlas() {
     minTile * Math.ceil(active.length / Math.floor(columns / minTile)),
   )
   return (
+    <ShareContext.Provider value={{ hours: m.hours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
     <main
       data-dark={dark}
       data-paused={paused || !live}
@@ -1465,6 +1510,7 @@ export default function Atlas() {
           expand(!full)
         }}
       />
+      {notice && <div role="status" className="tourbox">{notice} <Button onClick={() => notify('')}>Dismiss</Button></div>}
       {settings && (
         <section role="dialog" aria-modal="true" aria-label={healthOpen ? "Source health" : "Settings"} className="sheet" data-health={healthOpen}>
           <button onClick={() => setSettings(false)}>
@@ -1531,6 +1577,14 @@ export default function Atlas() {
             </Disclosure>
           )}
           <button onClick={() => showHealth(true)}>Source health</button>
+          {!offline && <div className="info-links">
+            <a href="/about">About FESM →</a>
+            <a href="/methodology">How it works →</a>
+            <a href="/sources">Sources &amp; attribution →</a>
+            <a href="/privacy">Privacy →</a>
+            <a href="/terms">Terms of use →</a>
+            <a href="/contact">Contact &amp; corrections →</a>
+          </div>}
           <button onClick={pulse.refresh}>Refresh feeds</button>
           </>}
         </section>
@@ -1593,5 +1647,6 @@ export default function Atlas() {
         </section>
       )}
     </main>
+    </ShareContext.Provider>
   )
 }

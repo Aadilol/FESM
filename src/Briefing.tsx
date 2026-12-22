@@ -1,3 +1,4 @@
+import { Share } from './Share.tsx'
 import { Popover, Button, Link } from './UI.tsx'
 import { Communities } from './Communities.tsx'
 import { Narrative } from './Narrative.tsx'
@@ -213,6 +214,7 @@ function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof dige
         </p>
       </div>
       <div className="brief-actions">
+        <Share brief={group.key} title={group.name} />
         <Button onClick={() => trace(group)}>Trace origin →</Button>
         <Button onClick={() => explore(group)}>On globe →</Button>
       </div>

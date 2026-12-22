@@ -1,5 +1,6 @@
+import { publicPages } from './public.ts'
 import { apiBudget, headers } from './security.ts'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { api } from './api.ts'
@@ -30,6 +31,8 @@ export function loadSite(root: string) {
   }
   add('/index.html', 'text/html; charset=utf-8')
   add('/fesm.svg', 'image/svg+xml')
+  if (existsSync(join(root,'field.css'))) add('/field.css', 'text/css; charset=utf-8')
+  if (existsSync(join(root,'preview.png'))) add('/preview.png', 'image/png')
   for (const entry of readdirSync(join(root, 'assets'), { withFileTypes: true })) {
     const match = /^[\w-]+-[\w-]{8}\.(js|css|woff2)$/.exec(entry.name)
     if (entry.isFile() && match)
@@ -43,6 +46,8 @@ export function loadSite(root: string) {
 }
 
 export function webServer(store: ReturnType<typeof openStore>, files: ReturnType<typeof loadSite>) {
+  const render = publicPages(store, process.env.FESM_PUBLIC_ORIGIN ?? '', process.env.FESM_CONTACT)
+  const index = files.get('/index.html')!.body.toString()
   const handle = api(store)
   const allowed = apiBudget(process.env.FESM_TRUST_CADDY === '1')
   let active = 0
@@ -81,7 +86,16 @@ export function webServer(store: ReturnType<typeof openStore>, files: ReturnType
         res.end(JSON.stringify({ status: ok ? 'ok' : 'unavailable' }))
         return
       }
-      const file = files.get(path === '/' ? '/index.html' : path ?? '')
+      let file = files.get(path ?? '')
+      if (!file || path === '/index.html') {
+        try {
+          const page = render(req.url!, index)
+          if (page) file = { body: Buffer.from(page), type: 'text/html; charset=utf-8', immutable: false }
+        } catch {
+          res.writeHead(503).end()
+          return
+        }
+      }
       if (!file) {
         res.writeHead(404).end()
         return

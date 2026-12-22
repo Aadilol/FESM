@@ -1,3 +1,4 @@
+import { Share } from './Share.tsx'
 import type { countryBrief } from './countryBrief.ts'
 import { publisherName, type EventStory, type NewsReport } from './news.ts'
 import { Disclosure, Link } from './UI.tsx'
@@ -64,6 +65,7 @@ export function CountryBrief({
         {count(events.length, 'event')}
       </p>
       {!!filters.length && <p>Filtered by {filters.join(', ')}</p>}
+      <Share country={events[0].lead.code} title={countries.find(c => c.code === events[0].lead.code)?.name + ' · FESM country briefing'} />
       <div className="beats" aria-label="Filter events by category">
         {categories.map(([beat, n]) => (
           <button key={beat} aria-pressed={scope === beat} onClick={() => change(beat)}>

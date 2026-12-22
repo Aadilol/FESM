@@ -1,3 +1,4 @@
+import { Share } from './Share.tsx'
 import { CountryBrief } from './CountryBrief.tsx'
 import { countryBrief } from './countryBrief.ts'
 import { Media } from './Card.tsx'
@@ -85,6 +86,7 @@ export function CountryNews({
   mobile: boolean
 }) {
   const [limit, more] = useState(30)
+  const sharedCountry = new URLSearchParams(location.search)
   const [chosen, jump] = useState(headline)
   const index = useMemo(() => headlineIndex(allStories, latest), [allStories, latest])
   const [expanded, expand] = useState('')
@@ -333,7 +335,7 @@ export function CountryNews({
             </select>
           )}
           {localTab && (deck ?? empty)}
-          {mobile && briefing && <Disclosure title="Country briefing">{briefing}</Disclosure>}
+          {mobile && briefing && <details open={sharedCountry.get('country') === countries[country]?.code && !sharedCountry.has('story')}><summary>Country briefing</summary>{briefing}</details>}
           {rows ? (
             <>
               <div ref={header} className="country-selection">
@@ -529,6 +531,7 @@ function Report({ story, main }: { story: EventStory; main: boolean }) {
         {lead.source}
         {lead.local ? ' · Local' : ''} ↗
       </Link>
+      <Share title={lead.title} story={lead.url} country={lead.code} />
       {story.shared && (
         <Disclosure title={'Cross-border · ' + story.shared.codes.length + ' countries'}>
           <p>

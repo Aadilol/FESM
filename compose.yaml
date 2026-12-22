@@ -34,6 +34,8 @@ services:
     environment:
       FESM_ENV: production
       FESM_TRUST_CADDY: "1"
+      FESM_PUBLIC_ORIGIN: "https://${FESM_DOMAIN}"
+      FESM_CONTACT: "${FESM_CONTACT:-}"
     volumes:
       - news:/app/.murmur-production
     restart: unless-stopped

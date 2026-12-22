@@ -23,10 +23,10 @@ export function localValue(t: number) {
   return new Date(t - d.getTimezoneOffset() * minute).toISOString().slice(0, 16)
 }
 
-export function useTimeMachine(live: boolean) {
+export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
   const visible = useVisible()
   const cache = useRef<{ hours: RangeHours; version: string | null; frames: Moment[] } | null>(null)
-  const [hours, setHours] = useState<RangeHours>(24)
+  const [hours, setHours] = useState<RangeHours>(initial)
   const [frames, setFrames] = useState<Moment[]>([])
   const [first, setFirst] = useState(0)
   const [at, seek] = useState(0)

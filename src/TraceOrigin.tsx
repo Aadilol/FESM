@@ -1,3 +1,4 @@
+import { Share } from './Share.tsx'
 import { Help, Button, Disclosure } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -76,6 +77,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
           <span>
             {replay ? 'Replay' : 'As of'} · {stamp.format(snapshot.asOf)}
           </span>
+          {group && <Share title={group.name} trace={group.key} />}
           <Help view="Trace" />
           <button onClick={close}>Close ×</button>
         </div>
