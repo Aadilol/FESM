@@ -236,7 +236,7 @@
     gap: var(--cell);
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   nav {
     gap: 12px;
     white-space: nowrap;
@@ -319,7 +319,7 @@
     align-items: start;
   }
 }
-@media (min-width: 801px) and (max-width: 1040px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) and (max-width: 1040px) {
   nav {
     gap: 8px;
     left: 45%;
@@ -331,7 +331,7 @@
     gap: 8px;
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .origin-top {
     position: sticky;
     top: 0;

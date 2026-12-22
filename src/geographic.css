@@ -108,7 +108,7 @@ main .geo-pin:hover {
   background: var(--ink);
   color: var(--paper);
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .map-mode {
     top: 90px;
   }
@@ -218,7 +218,7 @@ main .news-panel select {
 .news-panel details p a {
   display: inline;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .geo-layer {
     left: 0;
     right: 0;
@@ -249,7 +249,7 @@ main .geo-index.news-panel select {
   text-transform: none;
   letter-spacing: 0;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main .geo-index.news-panel select {
     display: inline-block;
     width: 49%;
@@ -401,12 +401,12 @@ main .press-card.feature:not(:has(.media)) {
   aspect-ratio: 16/9;
   margin-bottom: var(--cell);
 }
-@media (min-width: 801px) and (max-height: 690px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) and (max-height: 690px) {
   main .press-card:not(.feature) small:last-child {
     display: none;
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .press-deck {
     position: static;
     pointer-events: auto;
@@ -495,7 +495,7 @@ main .press-card.feature:not(:has(.media)) {
 .earth-scale span {
   padding: 0 var(--cell);
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .earth-scale {
     bottom: 39%;
   }
@@ -592,7 +592,7 @@ main .country-brief button[aria-pressed='true'] {
 .country-brief details summary {
   white-space: normal;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .country-brief > small:first-child {
     display: none;
   }
@@ -629,7 +629,7 @@ main .news-country.global-row {
 main .global-row strong {
   margin-top: 4px;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .head-tabs + .head-tabs {
     border-left: 1px solid var(--line);
     padding-left: var(--cell);
@@ -675,7 +675,7 @@ main .restore-global {
   letter-spacing: 0;
   text-transform: none;
 }
-@media (min-width: 801px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) {
   .earth-view .press-deck {
     top: 128px;
   }
@@ -702,7 +702,7 @@ main .restore-global {
     clear: both;
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .head-tabs {
     display: inline-flex;
     margin-right: var(--cell);

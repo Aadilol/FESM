@@ -62,7 +62,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
       tabIndex={-1}
       className="origin"
       ref={dialog}
-      aria-label="Trace origin"
+      role="dialog" aria-modal="true" aria-label="Trace origin"
 
       onClick={(e) => {
         if (e.target === e.currentTarget) close()

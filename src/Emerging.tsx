@@ -67,7 +67,7 @@ export function Emerging({ data, frames, signals, live, brief, explore, trace, r
                 aria-pressed={signal === s}
                 onClick={() => {
                   select(s.group.key)
-                  if (innerWidth <= 800) detail.current?.scrollIntoView({ block: 'start' })
+                  if ((innerWidth <= 800 || (innerWidth <= 1024 && innerHeight <= 500))) detail.current?.scrollIntoView({ block: 'start' })
                 }}
               >
                 <div>

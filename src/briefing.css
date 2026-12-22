@@ -151,7 +151,7 @@
 .proof strong {
   margin-top: var(--cell);
 }
-@media (min-width: 801px) and (max-width: 1280px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) and (max-width: 1280px) {
   header nav {
     position: static;
     transform: none;

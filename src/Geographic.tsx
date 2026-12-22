@@ -99,12 +99,14 @@ export function Geographic({
       x: snap(cx + points[id].x * radius),
       y: snap(cy + points[id].y * radius),
     }))
+  const split = mobile && w >= 560 && h <= 500
+  const mapWidth = split ? w / 2 : w
   const inset = mobile ? 4 : Math.min(288, w * 0.25 - 24) + 24
   const inside = (x: number, y: number) =>
     x >= (folded ? 56 : inset) &&
-    x < w - (rightClosed?64:country > 0 && (!news || city) ? 4 : inset) &&
+    x < mapWidth - (rightClosed?64:country > 0 && (!news || city) ? 4 : inset) &&
     y >= (mobile ? 144 : 112) &&
-    y < (mobile ? h * 0.61 - 48 : h - 144)
+    y < (split ? h - 72 : mobile ? h * 0.61 - 48 : h - 144)
   const visible = new Set(pins.filter((p) => inside(p.x, p.y)).map((p) => p.id))
   const cityPins = new Map<
     string,
@@ -164,7 +166,7 @@ export function Geographic({
               taken.some(([a, b, d]) => Math.abs(y - b) < 32 && x >= a - 16 && x < a + d))
           )
             return null
-          if (x < 0 || x > w || y < (mobile ? 132 : 76) || y > (mobile ? h * 0.61 : h - 72)) return null
+          if (x < 0 || x > mapWidth || y < (mobile ? 132 : 76) || y > (split ? h - 72 : mobile ? h * 0.61 : h - 72)) return null
           const edge = mobile ? 4 : Math.min(288, w * 0.25 - 24) + 24
           const label =
             (mobile || name(id).length > 16 ? countries[id].code : name(id)) + ' · ' + list.length
@@ -172,7 +174,7 @@ export function Geographic({
           const left = [x, x - width].find(
             (start) =>
               start >= (folded ? 56 : edge) &&
-              start + width < w - (rightClosed?64:edge) &&
+              start + width < mapWidth - (rightClosed?64:edge) &&
               taken.every(([a, b, d]) => Math.abs(b - y) >= 36 || a + d < start || start + width < a) &&
               pins.every(
                 (p) =>
@@ -186,7 +188,7 @@ export function Geographic({
             <button
               key={id}
               aria-label={
-                name(id) +
+                (show ? label + ' · ' : '') + name(id) +
                 ', ' +
                 list.length +
                 (news

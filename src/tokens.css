@@ -45,7 +45,7 @@ main[data-dark='true'] {
   --card: #15212b;
   color-scheme: dark;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   :root,
   main {
     --cell: 6px;

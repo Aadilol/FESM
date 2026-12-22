@@ -5,7 +5,7 @@ import type { Cluster } from './topics.ts'
 import { squares } from './squares.ts'
 export const locations = map.coords.map(([a, b]) => sphere(a, b))
 export function layout(w: number, h: number, zoom: number, focus: boolean) {
-  const mobile = w <= 800,
+  const mobile = w <= 800 || (w <= 1024 && h <= 500),
     c = mobile ? 6 : 8,
     snap = (v: number) => Math.round(v / c) * c
   const cx = snap(w / 2),

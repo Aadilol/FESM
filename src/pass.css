@@ -475,7 +475,7 @@ main .origin .origin-stack button:hover:before {
     padding: 0 5px;
   }
 }
-@media (min-width: 801px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) {
   main .card .media {
     height: auto;
     aspect-ratio: 16/9;
@@ -490,7 +490,7 @@ main .origin .origin-stack button:hover:before {
     align-items: center;
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main header {
     height: 90px;
     padding: 0 var(--two) 42px;
@@ -801,7 +801,7 @@ main .loading b:nth-child(2) {
 main .loading b:nth-child(3) {
   animation-delay: 0.4s;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main .tree-head {
     flex-wrap: wrap;
     gap: var(--cell);
@@ -915,7 +915,7 @@ main .loading b:nth-child(3) {
     padding: var(--two);
   }
 }
-@media (max-height: 780px) and (min-width: 801px) {
+@media (max-height: 780px) and ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) {
   main .slot .card .media {
     height: clamp(80px, 15vh, 128px);
   }
@@ -1040,7 +1040,7 @@ main .narrative .n-path {
 main .slot .copy a {
   min-height: 40px;
 }
-@media (min-width: 801px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) {
   main .slot .card .stats {
     position: absolute;
     top: 100%;
@@ -1060,7 +1060,7 @@ main .slot .copy a {
     height: 176px;
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main .slot .card .stats {
     max-height: none;
     visibility: visible;
@@ -1137,7 +1137,7 @@ main .brief-list button strong {
 main .drift-controls .primary {
   font-size: 12px;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main .tree-head h1 {
     margin: 0;
   }
@@ -1283,7 +1283,7 @@ main .drift-controls .secondary {
 main .slot.lit .card {
   outline-color: var(--ink);
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main footer.expanded {
     display: grid;
     grid-template-columns: 40px 40px 1fr;
@@ -1379,7 +1379,7 @@ main .zoom {
 main .reader .brief-actions {
   gap: var(--cell);
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main .tree-head span.prose {
     font-size: 14px;
     line-height: 1.15;
@@ -1395,13 +1395,13 @@ main header .word {
   width: 92px;
   height: 28px;
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   main header .word {
     width: 69px;
     height: 21px;
   }
 }
-@media (min-width: 801px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) {
   main.globe-screen.six-up .slot .card .cover {
     height: min(calc(var(--cw) * 0.5625), calc(var(--story-height) - 80px));
     aspect-ratio: auto;
@@ -1434,7 +1434,7 @@ main header .word {
     -webkit-line-clamp: 4;
   }
 }
-@media (min-width: 801px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) {
   main header {
     display: grid;
     grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
@@ -1446,7 +1446,7 @@ main header .word {
     right: calc(min(288px, 25vw - 24px) + 24px);
   }
 }
-@media (min-width: 801px) and (max-width: 1000px) {
+@media ((min-width: 801px) and ((min-height: 501px) or (min-width: 1025px))) and (max-width: 1000px) {
   main header .tools {
     max-width: 220px;
   }
@@ -1464,3 +1464,81 @@ main .sheet .source-health button[aria-pressed=true] { background: var(--ink); c
 .source-health article span { display:inline-block; margin-left:var(--cell); font:12px var(--mono); }
 
 main .state[data-current=false]::before { animation: none; background: transparent; outline: 1px solid currentColor; }
+
+main .world:focus-visible { outline-offset: -4px !important; }
+main .slot .card .copy .meta { color: var(--ink); }
+main .sheet, main .search { max-width: 100%; overscroll-behavior: contain; }
+main .sheet input, main .search input { min-width: 0; font-size: 16px; }
+main nav { overflow-x: auto; scroll-padding-inline: var(--cell); }
+main nav button { flex-shrink: 0; }
+main .chart:has(input[type=range]:focus-visible) { outline: 2px solid var(--blue-1); }
+main .tiles > button:focus-visible, main nav button:focus-visible { outline-offset: -3px !important; }
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
+  main .geo-index select, main .origin select, main .communities select { font-size: 16px; }
+  main .deck { overflow-y: auto; overscroll-behavior: contain; }
+  main.drift .deck { top: max(210px, calc(100dvh - 396px)); bottom: calc(var(--bar) + 48px); max-height: none; }
+  main .deck .slot { min-width: 0; align-self: flex-start; }
+  main .deck .hero-note { overflow-wrap: anywhere; }
+  main .drift-controls { gap: 0; }
+  main footer:not(.expanded) .expand::before { content: ''; position: absolute; inset: -8px 0 0; }
+  main footer:not(.expanded) .expand { position: relative; }
+  main .tools .state { letter-spacing: 0; }
+  main .sheet :is(button,summary), main .search :is(button,a) { min-height: 42px; }
+}
+@media (max-width: 370px) {
+  main .drift-controls progress { display:none; }
+  main header .word { width: 64px; }
+  main .drift-controls button { padding-inline: 5px; }
+  main .deck .slot .card .stats { flex-wrap: wrap; }
+}
+@media (max-width: 559px) and (max-height: 690px) {
+  main.globe-screen:not(.focus) .deck { top: calc(100dvh - 264px); max-height: 200px; }
+  main .deck .slot .card .media { height: 48px; }
+  main .deck .slot .card .copy { padding-block: 4px; }
+  main .deck .hero-note p { margin-block: 4px; }
+}
+@media (min-width: 560px) and ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) and (max-height: 500px) {
+  main.globe-screen .map-mode, main.earth-view .earth-scale { left: 25%; }
+  main.earth-view .earth-scale { bottom: var(--bar); }
+  main.earth-view .geo-layer { left: 50%; top: 90px; }
+  main.earth-view .geo-index { left: 50%; width: 50%; top: 132px; bottom: var(--bar); }
+  main.globe-screen .deck, main.drift .deck {
+    top: 132px; left: 50%; width: 50%; bottom: calc(var(--bar) + 42px);
+    max-height: none; padding: 6px 12px; scroll-padding: 12px;
+  }
+  main.globe-screen .deck .slot { flex-basis: 100%; }
+  main .thumbs { left: 51%; }
+  main .deck .slot .card .media { height: 48px; }
+  main .deck .slot .card .copy { padding: 4px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  main *, main *::before, main *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+}
+main .sr-only, main .skip-control:not(:focus) {
+  position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0;
+  overflow: hidden; white-space: nowrap; clip-path: inset(50%); padding: 0; border: 0;
+}
+main .skip-control:focus {
+  position: fixed; top: var(--two); left: var(--two); z-index: 100;
+  background: var(--paper); color: var(--ink); padding: var(--cell); font: 16px var(--sans);
+}
+main .deck .slot .card .copy a { min-height: 40px; }
+main .news-panel details p a { display: inline-flex; align-items: center; }
+@media (max-width: 559px) and (min-height: 560px) {
+  main.drift .deck { top: max(38dvh, calc(100dvh - 396px)); }
+}
+@media (max-width: 410px) {
+  main header nav { padding-inline: 2px; }
+  main header nav button.chip { padding-inline: 3px; letter-spacing: 0; }
+  main .sheet :is(input, select), main .search input { font-size: 16px; }
+}
+@media (max-width: 355px) {
+  main header nav button.chip { padding-inline: 2px; letter-spacing: -0.02em; }
+}
+@media (max-height: 500px) {
+  main .tourbox { max-height: calc(100dvh - 140px); overflow: auto; }
+}
+@media (forced-colors: active) {
+  main [aria-pressed=true], main [aria-current=page] { outline: 2px solid Highlight; outline-offset: -3px; }
+  main :focus-visible { outline-color: Highlight !important; }
+}

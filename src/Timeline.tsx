@@ -25,7 +25,7 @@ export function Timeline({
   return (
     <footer
       onClick={(e) => {
-        if (!expanded && innerWidth <= 800 && !(e.target as HTMLElement).closest('button')) expand()
+        if (!expanded && (innerWidth <= 800 || (innerWidth <= 1024 && innerHeight <= 500)) && !(e.target as HTMLElement).closest('button')) expand()
       }}
       className={expanded ? 'expanded' : ''}
     >

@@ -469,7 +469,7 @@ h1 {
     font-size: var(--small);
   }
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   header {
     height: 84px;
     align-items: flex-start;
@@ -637,7 +637,7 @@ h1 {
 .place {
   color: color-mix(in srgb, var(--ink) 65%, transparent);
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   footer:not(.expanded) .chart input {
     pointer-events: none;
   }
@@ -668,7 +668,7 @@ h1 {
     font-size: 12px;
   }
 }
-@media (max-width: 800px) and (max-height: 740px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) and (max-height: 740px) {
   .media {
     height: 84px;
   }
@@ -716,7 +716,7 @@ h1 {
 .dossier button {
   margin-right: var(--cell);
 }
-@media (max-width: 800px) {
+@media ((max-width: 800px) or ((max-width: 1024px) and (max-height: 500px))) {
   .dossier button {
     display: block;
   }

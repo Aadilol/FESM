@@ -1,3 +1,4 @@
+import { useFeedback } from './feedback.ts'
 import { SourceHealth } from './SourceHealth.tsx'
 import { summarizeHealth } from './health.ts'
 import { newsByCountry } from './news.ts'
@@ -112,19 +113,33 @@ export default function Atlas() {
     location.hash || localStorage.getItem('murmur-tour') ? -1 : 0,
   )
   const [hint, setHint] = useState(() => !localStorage.getItem('murmur-hint'))
-  const [feedback, setFeedback] = useState(false)
-  const audio = useRef<AudioContext | null>(null)
-  function snapSound() {
-    if (!feedback || !audio.current) return
-    const a = audio.current,
-      o = a.createOscillator(),
-      v = a.createGain()
-    v.gain.value = 0.015
-    v.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.035)
-    o.connect(v).connect(a.destination)
-    o.start()
-    o.stop(a.currentTime + 0.04)
-  }
+  const { feedback, toggleFeedback, snapSound } = useFeedback()
+  useLayoutEffect(() => {
+    if (!settings && !search) return
+    const panel = document.querySelector<HTMLElement>(search ? 'main > .search' : 'main > .sheet')
+    if (!panel) return
+    const previous = document.activeElement
+    const cycle = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || panel.querySelector(':popover-open')) return
+      const items = [...panel.querySelectorAll<HTMLElement>('button, input, a[href], select, summary')]
+        .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length)
+      if (document.activeElement === items[event.shiftKey ? 0 : items.length - 1]) {
+        event.preventDefault()
+        items[event.shiftKey ? items.length - 1 : 0]?.focus()
+      }
+    }
+    panel.addEventListener('keydown', cycle)
+    const siblings = [...panel.parentElement!.children].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== panel && !el.inert,
+    )
+    siblings.forEach(el => { el.inert = true })
+    panel.querySelector<HTMLElement>(search ? 'input' : 'button')?.focus()
+    return () => {
+      panel.removeEventListener('keydown', cycle)
+      siblings.forEach(el => { el.inert = false })
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+    }
+  }, [settings, search, healthOpen])
   function finish() {
     setGuide(-1)
     localStorage.setItem('murmur-tour', '1')
@@ -216,7 +231,7 @@ export default function Atlas() {
     directory = !drift && tab !== 'Globe',
     focus = selected >= 0
   const l = layout(w, h, zoom, focus),
-    { c, cx, snap, mobile } = l
+    { c, snap, mobile } = l
   if (tab === 'Globe' && !mobile) {
     l.cy = snap((h + 16) / 2)
     l.radius = Math.max(
@@ -229,6 +244,17 @@ export default function Atlas() {
     l.cy = snap((132 + bottom) / 2)
     l.radius = Math.max(c * 6, snap(Math.min(w * 0.47, (bottom - 144) / 2) * zoom))
   }
+  if (mobile && w >= 560 && h <= 500 && !directory) {
+    const bottom = h - (geographic ? 72 : 32)
+    l.cx = snap(w * 0.25)
+    l.cy = snap((132 + bottom) / 2)
+    l.radius = snap(Math.min(w * 0.22, Math.max(36, (bottom - 138) / 2)) * zoom)
+  } else if (mobile && drift) {
+    const bottom = Math.max(210, h * 0.38, h - 396)
+    l.cy = snap((132 + bottom) / 2)
+    l.radius = snap(Math.min(w * 0.45, (bottom - 138) / 2) * zoom)
+  }
+  const cx = l.cx
   const full = expanded || (!collapsed && !mobile && !directory)
   const canFold=!!news && activeCountry<0 && !mobile
   const leftClosed=canFold && folded
@@ -444,6 +470,12 @@ export default function Atlas() {
     }, 30)
     return () => clearInterval(timer)
   }, [selected, tab, geographic, activeCountry, city])
+  useLayoutEffect(() => {
+    const nav = document.getElementById('main-views')
+    const active = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (nav && active && nav.scrollWidth > nav.clientWidth)
+      nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+  }, [tab, w])
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (trace) return
@@ -471,7 +503,7 @@ export default function Atlas() {
         else if (focus) pick(-1)
         return
       }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      if (settings || search || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (/^[1-6]$/.test(e.key)) {
         finish()
@@ -495,10 +527,16 @@ export default function Atlas() {
         filter('')
         return
       }
-      if (e.key === '+' || e.key === '=') scale(1.1)
-      if (e.key === '-') scale(1 / 1.1)
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-        camera([yaw + (e.key === 'ArrowLeft' ? -0.1 : 0.1), pitch])
+      if (!directory && (e.key === '+' || e.key === '=')) scale(1.1)
+      if (!directory && e.key === '-') scale(1 / 1.1)
+      if (tab === 'Globe' && (e.target === canvas.current || e.target === document.body) && e.key.startsWith('Arrow')) {
+        e.preventDefault()
+        pause(true)
+        const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+        const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
+        camera([yaw + dx * 0.1, clamp(pitch + dy * 0.1, -1.5, 1.5)])
+        snapSound()
+      }
       if (
         e.key === ' ' &&
         !(e.target instanceof HTMLButtonElement) &&
@@ -675,11 +713,32 @@ export default function Atlas() {
         } as React.CSSProperties
       }
     >
+      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? 'Geographic globe' : 'Semantic globe') : tab} · {live ? 'Live view' : 'Historical view'}</span>
+      <a className="skip-control" href="#main-views">Skip to navigation</a>
+      {tab === 'Globe' && (
+        <select className="skip-control" aria-label={earth ? 'Explore a country' : 'Explore a topic'}
+          value={earth ? activeCountry : selected}
+          onChange={e => {
+            const id = Number(e.target.value)
+            if (earth) setCountry(id)
+            else pick(id)
+          }}>
+          <option value={-1}>{earth ? 'All countries' : 'All topics'}</option>
+          {earth ? [...earth.keys()].filter(id => id > 0)
+            .sort((a,b) => countries[a].name.localeCompare(countries[b].name))
+            .map(id => <option key={id} value={id}>{countries[id].name}</option>)
+            : active.map(item => <option key={item.id} value={item.id}>{topics[item.id].name}</option>)}
+        </select>
+      )}
       <canvas
         ref={canvas}
         className="world"
+        tabIndex={tab === 'Globe' ? 0 : undefined}
+        aria-hidden={tab !== 'Globe'}
+        role="group"
+        aria-description="Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region."
         aria-label={geographic ? 'Interactive Earth globe' : 'Interactive topic globe'}
-        onWheel={(e) => scale(Math.exp(-e.deltaY * 0.001))}
+        onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) scale(Math.exp(-e.deltaY * 0.001)) }}
         onPointerLeave={() => preview(-1)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -716,6 +775,7 @@ export default function Atlas() {
         onPointerUp={(e) => {
           touch.current.delete(e.pointerId)
           if (!moved.current) {
+            snapSound(e.pointerType === 'touch')
             const id = hit.current(e.clientX, e.clientY) ?? -1
             if (geographic) {
               if (id > 0) setCountry(id)
@@ -723,7 +783,7 @@ export default function Atlas() {
           }
         }}
       />
-      <canvas ref={overlay} width={w} height={h} className="route" />
+      <canvas aria-hidden="true" ref={overlay} width={w} height={h} className="route" />
       {!geographic && hover >= 0 && clusters[hover] && (
         <Tooltip>
           {topics[hover].name} · {day(clusters[hover])} posts in 24h ·{' '}
@@ -745,10 +805,11 @@ export default function Atlas() {
             <Wordmark />
           </button>
         </div>
-        <nav>
+        <nav id="main-views" tabIndex={-1} aria-label="Main views">
           {views.map((name) => (
             <Tab
               key={name}
+              aria-current={tab === name ? "page" : undefined}
               aria-pressed={tab === name}
               onClick={(e) => {
                 finish()
@@ -793,7 +854,7 @@ export default function Atlas() {
           )}
           <button
             className="find"
-            aria-label="Search"
+            aria-label="Search ⌘K" aria-keyshortcuts="Control+k Meta+k"
             onClick={() => {
               setSettings(false)
               setPicker(false)
@@ -891,6 +952,7 @@ export default function Atlas() {
               aria-pressed={geographic === !!i}
               onClick={() => {
                 if (geographic !== !!i) {
+                  snapSound(mobile)
                   pick(-1)
                   setEarth(!!i)
                 }
@@ -964,6 +1026,7 @@ export default function Atlas() {
             city={city?.name}
             country={activeCountry}
             choose={(id, target) => {
+              if (id > 0) snapSound(mobile)
               preview(-1)
               setCountry(id, target)
             }}
@@ -1200,7 +1263,7 @@ export default function Atlas() {
               <button aria-label="Next region" onClick={() => next(false)}>
                 ▶
               </button>
-              <progress max="20" value={Math.floor((tick - driftStart.current) / 12)} />
+              <progress aria-label="Time until next region" max="20" value={Math.floor((tick - driftStart.current) / 12)} />
               <Button level={live ? 'primary' : 'secondary'} onClick={() => next(true)}>
                 Something else
               </Button>
@@ -1211,11 +1274,9 @@ export default function Atlas() {
           )}
           <section
             ref={deck}
+            aria-label={drift ? "Featured story" : "Stories on the globe"}
             onScrollEnd={() => {
-              if (feedback && mobile) {
-                navigator.vibrate?.(8)
-                snapSound()
-              }
+              if (mobile) snapSound(true)
             }}
             className="deck"
             onMouseEnter={() => hold(true)}
@@ -1274,7 +1335,7 @@ export default function Atlas() {
               {cards.map((e, i) => (
                 <button
                   key={i}
-                  aria-label={'Show ' + e.post.title}
+                  aria-label={(e.image ? '' : (i + 1) + ' · ') + 'Show ' + e.post.title}
                   onClick={() => {
                     const d = deck.current!
                     d.scrollLeft = (d.children[i] as HTMLElement).offsetLeft - 18
@@ -1359,18 +1420,18 @@ export default function Atlas() {
                     ? '#fff'
                     : '#0C1822',
                 }}
-                aria-label={topics[t.id].name + ' ' + t.count + ' posts'}
                 onFocus={() => preview(t.id)}
                 onBlur={() => preview(-1)}
                 onMouseLeave={() => preview(-1)}
                 onMouseEnter={() => preview(t.id)}
                 onClick={() => pick(t.id)}
               >
-                {w * c > 86 && h * c > 60 && (
+                {w * c > 86 && h * c > 60 ? (
                   <strong style={{ fontSize: w * c < 152 ? 14 : 22 }}>{topics[t.id].name}</strong>
-                )}
-                {w * c > 44 && h * c > 36 && t.count}
-                {delta(t) > 0 && <i>▲</i>}
+                ) : <span className="sr-only">{topics[t.id].name}</span>}{' '}
+                <span className={w * c > 44 && h * c > 36 ? undefined : 'sr-only'}>{t.count}</span>
+                <span className="sr-only">{t.count === 1 ? ' post' : ' posts'}{delta(t) > 0 ? ', rising' : ''}</span>
+                {delta(t) > 0 && <i aria-hidden>▲</i>}
               </button>
             ))}
           </div>
@@ -1405,8 +1466,8 @@ export default function Atlas() {
         }}
       />
       {settings && (
-        <section className="sheet" data-health={healthOpen}>
-          <button autoFocus onClick={() => setSettings(false)}>
+        <section role="dialog" aria-modal="true" aria-label={healthOpen ? "Source health" : "Settings"} className="sheet" data-health={healthOpen}>
+          <button onClick={() => setSettings(false)}>
             Close ×
           </button>
           {healthOpen ? <SourceHealth data={pulse.data} error={pulse.error} refresh={pulse.refresh} /> : <>
@@ -1449,13 +1510,7 @@ export default function Atlas() {
           </Disclosure>
           <button
             aria-pressed={feedback}
-            onClick={() => {
-              if (!feedback && window.AudioContext) {
-                audio.current ??= new AudioContext()
-                void audio.current.resume()
-              }
-              setFeedback(!feedback)
-            }}
+            onClick={toggleFeedback}
           >
             Tick sound & haptics · {feedback ? 'On' : 'Off'}
           </button>
@@ -1481,7 +1536,7 @@ export default function Atlas() {
         </section>
       )}
       {search && (
-        <section className="search">
+        <section role="dialog" aria-modal="true" aria-label="Search" className="search">
           <button
             onClick={() => {
               setPicker(false)
@@ -1491,7 +1546,7 @@ export default function Atlas() {
             Close ×
           </button>
           <input
-            autoFocus
+            aria-label="Search topics, discoveries and posts"
             placeholder="Search topics, discoveries and posts"
             value={query}
             onChange={(e) => filter(e.target.value)}

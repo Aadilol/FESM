@@ -225,3 +225,11 @@ The checked-in coordinates in `src/map.json` come from a constrained projection 
 Drag to rotate. Scroll, pinch or use plus and minus to zoom. Click an image or map label to explore a cluster, or follow the headline to its source. Cards rotate every ten seconds. Hover for counts. Settings includes dark paper, animation controls, replay speed and feed status. Reduced motion starts the globe and tour paused. Historical labels and counts describe the sampled feeds.
 
 Image cards use public RSS and DEV feed metadata, GitHub social previews and YouTube thumbnails. Images load from their original hosts without a referrer. They need network access even in the standalone export. Unavailable images fall back to type. The mobile carousel includes a thumbnail strip. Drift shows a single hero, and sparse topics or early snapshots may have fewer images.
+
+## Keyboard and touch access
+
+Tab reveals a navigation shortcut and a globe selector. Choose a topic or country directly, or focus the globe and use the arrow keys to rotate it. Plus and minus zoom. Keys 1–6 switch views. Ctrl+K or Command+K opens search. Escape closes the active panel. Expand the timeline and use left and right arrows on the slider to move between snapshots.
+
+Tick sound and light vibration default to on. Change them together in Settings. The choice is stored in this browser. Audio starts after interaction and vibration depends on device support. Reduced motion pauses automatic movement and suppresses interface animations.
+
+For release testing, check each view at 320 and 375 pixels wide, short landscape phones, tablet and desktop sizes. Test dark mode, reduced motion, forced colors, browser zoom, focus return after dialogs, touch scrolling and timeline controls. Include physical iOS and Android devices and screen-reader checks alongside automated scans.
