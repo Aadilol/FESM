@@ -1,0 +1,401 @@
+.launch-history,
+.machine-top,
+.machine-bottom,
+.tm-title,
+.transport,
+.date-picker,
+.speed,
+.ranges,
+.go-live,
+.tm-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.launch-history {
+  padding: 11px 16px;
+  color: #e1ecff;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.launch-history svg,
+.tm-title svg,
+.replay-status svg,
+.date-picker svg {
+  color: #80b6ff;
+}
+.launch-history:hover,
+.date-picker:hover,
+.speed:hover {
+  background: #193151;
+  border-color: #4382cb;
+}
+.replaying .scene {
+  bottom: 80px;
+}
+.replaying .floating {
+  top: calc(var(--y) - 36px);
+}
+.replaying .details {
+  top: calc(50% - 36px);
+  max-height: calc(100dvh - 260px);
+}
+.machine {
+  position: absolute;
+  bottom: clamp(13px, 2.5vh, 32px);
+  left: var(--pad);
+  right: var(--pad);
+  margin: auto;
+  max-width: 1360px;
+  border-radius: 20px;
+  padding: 15px 22px 17px;
+  font-size: 13px;
+  box-shadow: 0 10px 40px #0006;
+  background: linear-gradient(115deg, #111f35f2, #080f1df5);
+}
+.machine-top {
+  gap: 16px;
+}
+.tm-title {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  margin-right: 6px;
+}
+.tm-title strong {
+  font-weight: 550;
+}
+.ranges {
+  margin-left: auto;
+  gap: 2px;
+  background: #020a1666;
+  border-radius: 10px;
+  padding: 3px;
+}
+.ranges button {
+  font-weight: 500;
+  color: #9dacc0;
+  padding: 6px 13px;
+  border-radius: 8px;
+}
+.ranges button:hover:enabled {
+  color: #fff;
+}
+.ranges button[aria-pressed='true'] {
+  color: white;
+  background: #235baa;
+}
+.machine button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.go-live {
+  color: #65ebc5;
+  font-weight: 500;
+  padding: 6px;
+}
+.go-live:hover {
+  color: white;
+}
+.date-picker,
+.speed {
+  position: relative;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  font: 500 12px var(--mono);
+  cursor: pointer;
+  color: #e5efff;
+}
+.date-picker input,
+.speed select,
+.wave input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.date-picker input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.date-picker:focus-within,
+.speed:focus-within,
+.wave:has(:focus-visible) {
+  outline: 2px solid #6cb4ff;
+  outline-offset: 3px;
+}
+.kind,
+.measured small,
+.ticks,
+.tm-state {
+  color: #a5b7d1;
+  font-size: 12px;
+}
+.machine-bottom,
+.tm-state {
+  margin-top: 15px;
+  gap: 26px;
+  min-height: 52px;
+}
+.tm-state {
+  justify-content: center;
+}
+.tm-state button {
+  color: #80b6ff;
+}
+.transport {
+  gap: 4px;
+}
+.transport .icon svg {
+  width: 16px;
+  height: 16px;
+}
+.playback {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #347eff;
+  color: white;
+  box-shadow: 0 0 20px #216bff42;
+}
+.playback:hover {
+  background: #579cff;
+}
+.speed {
+  margin-left: 8px;
+  justify-content: center;
+  width: 62px;
+  padding: 7px 5px;
+}
+.strip {
+  flex: 1;
+  min-width: 0;
+}
+.wave {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-items: end;
+  height: 32px;
+  background: linear-gradient(transparent 97%, #386bbe55 97%);
+}
+.wave input {
+  touch-action: none;
+  cursor: ew-resize;
+}
+.wave i {
+  flex: 1;
+  background: #324864;
+  border-radius: 2px 2px 0 0;
+}
+.wave i.elapsed {
+  background: linear-gradient(#5bafff, #205cd7);
+}
+.needle {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  height: calc(100% + 3px);
+  background: #ecf7ff;
+  box-shadow: 0 0 7px #3688ff;
+}
+.needle:before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  background: white;
+  box-shadow: 0 0 8px #69b5ff;
+  border-radius: 50%;
+}
+.ticks {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  font: 11px var(--mono);
+}
+.measured {
+  min-width: 141px;
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+  color: #afc3df;
+}
+.measured strong {
+  font-size: 21px;
+  color: white;
+  font-weight: 520;
+  margin-right: 4px;
+}
+@media (max-width: 1080px) {
+  .tm-title,
+  .measured {
+    display: none;
+  }
+  .machine-top {
+    gap: 10px;
+  }
+  .ranges button {
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 900px) {
+  .launch-history {
+    padding: 11px;
+  }
+  .ranges button {
+    padding: 6px 8px;
+  }
+  .machine {
+    padding: 13px;
+  }
+  .machine-top {
+    gap: 7px;
+  }
+}
+@media (max-width: 759px) {
+  footer .hints {
+    display: flex;
+  }
+  .hints .icon {
+    display: none;
+  }
+  .launch-history {
+    padding: 10px;
+  }
+  .replaying .scene {
+    bottom: 90px;
+  }
+  .machine {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 11px 13px 12px;
+    border-radius: 16px;
+  }
+  .machine-top {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .date-picker {
+    font-size: 11px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .kind,
+  .go-live {
+    font-size: 11px;
+  }
+  .go-live {
+    gap: 4px;
+    padding: 5px 0;
+  }
+  .ranges {
+    order: 4;
+    flex-basis: 100%;
+    padding: 2px;
+  }
+  .ranges button {
+    flex: 1;
+    font-size: 12px;
+    padding: 5px 4px;
+  }
+  .machine-bottom,
+  .tm-state {
+    margin-top: 11px;
+    gap: 15px;
+    min-height: 44px;
+  }
+  .transport {
+    gap: 1px;
+  }
+  .transport .icon {
+    width: 27px;
+  }
+  .playback {
+    width: 34px;
+    height: 34px;
+  }
+  .speed {
+    width: 44px;
+    font-size: 11px;
+    gap: 2px;
+    margin-left: 3px;
+  }
+  .wave {
+    gap: 1px;
+    height: 26px;
+  }
+  .wave i:nth-child(even),
+  .ticks span:nth-child(even) {
+    display: none;
+  }
+  .ticks {
+    font-size: 10px;
+  }
+  .replaying .floating.card0 {
+    top: auto;
+    bottom: calc(172px + env(safe-area-inset-bottom));
+  }
+  .replaying .details {
+    top: auto;
+    bottom: calc(170px + env(safe-area-inset-bottom));
+    max-height: 37dvh;
+  }
+}
+@media (max-width: 385px) {
+  .kind {
+    font-size: 10px;
+  }
+  .machine {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  .machine-top {
+    gap: 3px;
+  }
+  .go-live {
+    font-size: 10px;
+  }
+  .date-picker {
+    font-size: 10px;
+    gap: 2px;
+  }
+  .date-picker svg {
+    display: none;
+  }
+  .go-live {
+    margin-left: 0;
+  }
+  .go-live svg {
+    display: none;
+  }
+  .launch-history {
+    margin-right: -10px;
+  }
+  .ticks span:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .replaying .floating {
+    display: none;
+  }
+  .replaying .details {
+    max-height: calc(100dvh - 225px);
+  }
+}

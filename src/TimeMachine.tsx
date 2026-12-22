@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react'
+import {
+  advance,
+  frameAt,
+  minute,
+  unpack,
+  windowFrames,
+  type Archive,
+  type Moment,
+  type RangeHours,
+} from './history.ts'
+import { offline } from './pulse.ts'
+const saved = document.getElementById('archive')?.textContent
+export const stamp = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+export function localValue(t: number) {
+  const d = new Date(t)
+  return new Date(t - d.getTimezoneOffset() * minute).toISOString().slice(0, 16)
+}
+
+export function useTimeMachine(live: boolean) {
+  const [hours, setHours] = useState<RangeHours>(24)
+  const [frames, setFrames] = useState<Moment[]>([])
+  const [first, setFirst] = useState(0)
+  const [at, seek] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const start = frames[0]?.asOf ?? 0,
+    end = frames.at(-1)?.asOf ?? 0
+  const index = frameAt(frames, at)
+  const moment = frames[index]
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(false)
+    async function load() {
+      try {
+        let archive: Archive
+        if (saved) archive = JSON.parse(saved)
+        else {
+          if (offline) throw Error()
+          const result = await fetch('/api/history?hours=' + hours, {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+          })
+          if (!result.ok) throw Error()
+          archive = await result.json()
+        }
+        if (controller.signal.aborted) return
+        const items = windowFrames(unpack(archive), hours)
+        setFrames(items)
+        setFirst(archive.first)
+        seek(items.at(-1)?.asOf ?? 0)
+      } catch {
+        if (!controller.signal.aborted) setError(true)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [hours, attempt])
+
+  useEffect(() => {
+    if (!playing || start >= end) return
+    let last = performance.now(),
+      raf = 0
+    let cursor = at
+    function frame(now: number) {
+      if (now - last >= 40) {
+        cursor = advance(cursor, Math.min(250, now - last), start, end, speed)
+        last = now
+        seek(cursor)
+      }
+      if (cursor >= end) setPlaying(false)
+      else raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, speed, start, end])
+
+  useEffect(() => {
+    if (!live || offline) return
+    const timer = setInterval(() => setAttempt((n) => n + 1), 60000)
+    return () => clearInterval(timer)
+  }, [live])
+  function jump(t: number) {
+    setPlaying(false)
+    seek(Math.min(end, Math.max(start, t)))
+  }
+  function toggle() {
+    if (loading || error || start >= end) return
+    if (!playing && at >= end) seek(start)
+    setPlaying(!playing)
+  }
+  function changeRange(h: RangeHours) {
+    if (h === hours) return
+    setPlaying(false)
+    setLoading(true)
+    setHours(h)
+  }
+  return {
+    hours,
+    changeRange,
+    playing,
+    toggle,
+    pause: () => setPlaying(false),
+    at,
+    jump,
+    speed,
+    setSpeed,
+    start,
+    end,
+    frames,
+    first,
+    index,
+    moment,
+    loading,
+    error,
+    retry: () => setAttempt((v) => v + 1),
+  }
+}

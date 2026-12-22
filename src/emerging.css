@@ -1,0 +1,295 @@
+.alert-tab span {
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+}
+.alert-tab span:before {
+  content: '';
+  background: var(--signal);
+  width: var(--cell);
+  height: var(--cell);
+}
+.emerging {
+  position: absolute;
+  inset: 64px 0 var(--bar);
+  overflow: auto;
+  padding: var(--three) var(--four);
+  overscroll-behavior: contain;
+}
+.radar {
+  max-width: 1200px;
+  margin: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.scan-head,
+.scan-filters,
+.scan-actions,
+.readings,
+.scan-scale,
+.signals button,
+.scan-plot {
+  display: flex;
+  align-items: center;
+  gap: var(--two);
+}
+.scan-head,
+.scan-scale,
+.signals button {
+  justify-content: space-between;
+}
+.scan-head {
+  padding: var(--three) var(--three) var(--two);
+}
+.scan-head h1 {
+  margin: 0;
+}
+.scan-head span,
+.signal-detail a span,
+.signals button div span,
+.scan-scale,
+.readings div {
+  color: var(--ink-2);
+}
+.scan-filters,
+.scan-actions {
+  flex-wrap: wrap;
+  gap: var(--cell);
+}
+.scan-filters {
+  padding: 0 var(--three) var(--two);
+  border-bottom: 1px solid var(--line);
+}
+.scan-filters button,
+.scan-actions button {
+  padding: var(--cell) var(--two);
+  border: 1px solid var(--line);
+}
+.scan-filters [aria-pressed='true'],
+.scan-actions button:first-child {
+  background: var(--ink);
+  color: var(--paper);
+}
+.scan-body {
+  display: grid;
+  grid-template-columns: 42% 58%;
+}
+.signals button {
+  padding: var(--three);
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.signals button[aria-pressed='true'] {
+  background: var(--card);
+  border-left: var(--cell) solid var(--blue-1);
+  padding-left: var(--two);
+}
+.signals button > div {
+  flex: 1;
+  min-width: 0;
+}
+.signals strong,
+.signal-detail strong,
+.signal-detail h2,
+.no-signal h2,
+.radar p {
+  display: block;
+  font: 600 22px/1.2 var(--sans);
+  text-transform: none;
+  letter-spacing: -0.02em;
+  margin: var(--cell) 0 0;
+  overflow-wrap: anywhere;
+}
+.signals .spark {
+  flex-shrink: 0;
+  margin: 0;
+  height: var(--four);
+}
+.signals button > span:last-child {
+  white-space: nowrap;
+}
+.signal-detail,
+.no-signal {
+  background: var(--card);
+  padding: var(--three);
+  border-left: 1px solid var(--line);
+}
+.signal-detail h2 {
+  font-size: 40px;
+}
+.scan-label {
+  color: var(--blue-1);
+}
+.readings {
+  margin-top: var(--two);
+  align-items: start;
+}
+.readings div {
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.readings strong {
+  color: var(--ink);
+  font-family: var(--mono);
+}
+.scan-plot {
+  height: 96px;
+  align-items: end;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--cell);
+}
+.scan-plot div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.scan-plot b {
+  width: var(--two);
+  height: var(--cell);
+  background: var(--blue-2);
+  border-top: 1px solid var(--card);
+}
+.scan-plot div:last-child b {
+  background: var(--blue-1);
+}
+.radar p {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+  margin: var(--two) 0;
+}
+.scan-actions {
+  margin-bottom: var(--three);
+}
+.signal-detail a {
+  display: block;
+  padding: var(--two) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.signal-detail a strong {
+  font-size: 15px;
+}
+.signal-detail summary {
+  cursor: pointer;
+  padding-top: var(--two);
+}
+@media (max-width: 1200px) {
+  nav {
+    gap: var(--two);
+  }
+  .signals .spark {
+    display: none;
+  }
+}
+@media (min-width: 801px) and (max-width: 1060px) {
+  nav {
+    gap: 8px;
+  }
+  nav button {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .alert-tab span {
+    display: none;
+  }
+  .word {
+    width: 96px;
+  }
+}
+@media (max-width: 800px) {
+  nav {
+    gap: 12px;
+  }
+  nav button:before,
+  .alert-tab span {
+    display: none;
+  }
+  nav button[aria-pressed='true'] {
+    border-bottom: 2px solid var(--blue-1);
+  }
+  .emerging {
+    inset: 84px 0 24px;
+    padding: var(--two);
+  }
+  .wide .emerging {
+    bottom: 120px;
+  }
+  .scan-head {
+    align-items: start;
+    flex-direction: column;
+    gap: var(--cell);
+    padding: var(--two);
+  }
+  .scan-head h1,
+  .signal-detail h2 {
+    font-size: 22px;
+  }
+  .scan-filters {
+    padding: 0 var(--two) var(--two);
+  }
+  .scan-filters button,
+  .scan-actions button {
+    padding: var(--cell);
+  }
+  .scan-body {
+    display: block;
+  }
+  .signals button,
+  .signal-detail,
+  .no-signal {
+    padding: var(--two);
+  }
+  .signals strong {
+    font-size: 15px;
+  }
+  .signals button[aria-pressed='true'] {
+    padding-left: var(--cell);
+  }
+  .readings {
+    gap: var(--cell);
+  }
+  .signals {
+    max-height: 30dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 375px) {
+  nav {
+    gap: 6px;
+    letter-spacing: 0;
+  }
+}
+.scan-plot div span {
+  color: var(--ink-2);
+  margin-bottom: var(--cell);
+}
+.scan-plot div:last-child span {
+  color: var(--blue-1);
+  font-weight: 650;
+}
+.scan-plot div {
+  border-left: 1px solid var(--line);
+  height: 100%;
+  justify-content: end;
+}
+.scan-plot div:last-child {
+  border-right: 1px solid var(--line);
+}
+@media (max-width: 380px) {
+  .scan-scale {
+    gap: 4px;
+  }
+  .scan-scale span:nth-child(2) {
+    display:none;
+  }
+  .scan-scale span:nth-child(2):before {
+    content: '2h intervals';
+    font-size: 12px;
+  }
+}

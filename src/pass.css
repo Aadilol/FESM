@@ -1,0 +1,1456 @@
+main :is(button, a, select, summary, input) {
+  min-height: var(--hit);
+  min-width: var(--hit);
+  cursor: pointer;
+  transition:
+    background-color var(--ui),
+    color var(--ui),
+    box-shadow var(--ui);
+}
+main :is(button, a, select, summary):not(:disabled):hover {
+  box-shadow: 2px 2px 0 var(--line);
+}
+main :is(button, a, select, summary):active {
+  translate: 2px 2px;
+  box-shadow: none !important;
+  transition: translate 80ms steps(2);
+}
+main :focus-visible,
+main label:has(input:focus-visible) {
+  outline: 2px solid #1d5cff !important;
+  outline-offset: 2px !important;
+}
+main button[aria-pressed='true'],
+main .action.primary,
+main .action.primary:hover,
+main .action.primary:focus-visible {
+  background: var(--active) !important;
+  color: var(--on-active) !important;
+  border-color: transparent !important;
+  text-decoration: none !important;
+}
+main button[aria-pressed='true'] :is(small, span, strong, b:not(.spark b)) {
+  color: inherit !important;
+}
+main button[aria-pressed='true'] .spark b {
+  background: var(--paper);
+}
+main .action,
+main .chip {
+  padding: 0 var(--two);
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  border: none;
+}
+main .action.secondary {
+  border: var(--edge);
+  background: transparent;
+  color: var(--ink);
+}
+main :is(.action.tertiary, .help, .origin-link, .dossier button, .search button) {
+  color: var(--blue-1);
+  border: none;
+  text-decoration: none;
+}
+main summary {
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+  list-style: none;
+}
+main summary::before {
+  content: '+' !important;
+  font: 500 15px var(--mono);
+  color: var(--blue-1);
+}
+main details[open] > summary::before {
+  content: '−' !important;
+}
+main summary::-webkit-details-marker {
+  display: none;
+}
+main :is(.guide, .tip, .tourbox, .hint) {
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--edge);
+  padding: var(--two);
+  max-width: min(360px, 92vw);
+  z-index: 6;
+}
+main
+  :is(
+    .guide,
+    .tip,
+    .tourbox,
+    .hint,
+    .com-guide,
+    .n-content small,
+    .reader > small,
+    .com-links small,
+    .scan-note,
+    .no-brief,
+    .no-signal p,
+    .origin-note,
+    .signal-detail p,
+    .search > *,
+    .intro,
+    .sheet label,
+    .sheet p,
+    .dossier p,
+    .reason,
+    .narrative summary b,
+    .prose
+  ) {
+  font: 400 15px/1.45 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+main :is(.sheet, .search, .dossier, .guide, .tourbox, details[open] > :not(summary), .origin-inner) {
+  animation: enter var(--ui);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+main header {
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+  padding: 0 var(--two);
+}
+main nav {
+  position: static;
+  transform: none;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+main nav button:before {
+  display: none !important;
+}
+main nav button.chip {
+  padding: 0 var(--cell);
+  color: var(--ink);
+  flex: none;
+}
+main .tools {
+  gap: 0;
+  font-size: 12px;
+}
+main .find {
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+  padding: 0 var(--cell);
+  border: 1px solid var(--line);
+  margin-left: var(--cell);
+}
+main .state {
+  padding: 0 var(--cell);
+}
+main .state:before {
+  animation: blink 2s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.4;
+  }
+}
+main .bar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+  position: absolute;
+  top: 64px;
+  right: var(--two);
+  background: var(--paper);
+  z-index: 2;
+  padding-left: var(--cell);
+}
+main .emerging {
+  top: 104px;
+  bottom: var(--bar);
+  padding-top: var(--cell);
+}
+main.compact {
+  --bar: 32px;
+}
+main.compact footer {
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+main.compact :is(.chart, .play) {
+  display: none;
+}
+main footer .expand {
+  display: block;
+}
+main footer .ranges {
+  margin-left: auto;
+  gap: 0;
+}
+main .ranges button {
+  margin: 0;
+  border: 0;
+  padding: 0 var(--cell);
+}
+main .ranges button:last-child {
+  margin-left: var(--cell);
+}
+main .chart {
+  height: 40px;
+  margin: 0;
+}
+main .chart input[type='range'] {
+  cursor: ew-resize;
+  opacity: 1;
+  appearance: none;
+  background: transparent;
+}
+.chart input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--two);
+  height: 40px;
+  background: var(--ink);
+  cursor: grab;
+}
+main .chart label {
+  min-height: 0;
+}
+main .chart label input {
+  min-height: 40px;
+  top: auto;
+  bottom: 0;
+}
+.axis {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+main .tourbox,
+main .hint {
+  position: absolute;
+  bottom: calc(var(--bar) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+main .hint {
+  max-width: 90vw;
+  padding: 0 var(--cell);
+}
+main .tourbox button {
+  margin-right: var(--cell);
+}
+main .tip {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+}
+main .sheet button {
+  border: 0;
+  text-align: left;
+}
+main .sheet p {
+  margin: 0;
+}
+main .search a {
+  display: flex;
+  align-items: center;
+}
+main .search {
+  z-index: 9;
+}
+main .search input {
+  min-height: 48px;
+}
+main :is(.search, .sheet) {
+  max-height: calc(100dvh - 112px);
+}
+main .reader .media {
+  height: 176px;
+  width: 40%;
+}
+main .brief-list button[aria-pressed='true'],
+main .signals button[aria-pressed='true'],
+main .origin-log button[aria-pressed='true'] {
+  border-left: 0;
+  padding-left: var(--two);
+}
+main .dateline span:last-child {
+  display: flex;
+  align-items: center;
+}
+main .narrative summary b {
+  padding-left: 0;
+}
+main .card:is(:hover, .lit),
+main .tree .tiles > button:hover {
+  box-shadow: 2px 2px 0 var(--blue-2);
+}
+main .card.selected:before {
+  display: none;
+}
+main .card.selected {
+  outline: 2px solid var(--ink);
+}
+main .card .cover {
+  width: 100%;
+  display: block;
+}
+main .slot:hover,
+main .slot:focus-within {
+  z-index: 4;
+}
+main .stats {
+  flex-wrap: wrap;
+  gap: var(--cell);
+  font-size: 12px;
+}
+main .stats button {
+  color: var(--blue-1);
+}
+main .tree .tiles > button {
+  border: 0;
+  min-height: 0;
+  min-width: 0;
+}
+main .tree .tiles > button:hover {
+  outline: 1px solid var(--ink);
+}
+main .tree i {
+  font-size: 14px;
+}
+main .scan-filters,
+main .scan-actions {
+  flex-wrap: wrap;
+  gap: var(--cell);
+}
+main .scan-plot > div {
+  border-bottom: 1px solid var(--line);
+}
+main .scan-note {
+  margin: 0;
+  padding: var(--two) var(--three);
+}
+main .signal-detail h2,
+main .signals strong,
+main .brief-list strong {
+  overflow-wrap: anywhere;
+}
+main .signals .spark {
+  display: flex;
+}
+main .scan-actions {
+  margin: var(--two) 0;
+}
+main .scan-actions button {
+  white-space: normal;
+}
+main .signals button {
+  flex-wrap: wrap;
+}
+main .signals button > div {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+main .com-line span {
+  color: inherit;
+}
+main .com-line[aria-pressed='true'] i b {
+  background: var(--paper);
+}
+main .com-head small {
+  color: var(--ink);
+}
+main .com-head summary {
+  justify-content: inherit;
+}
+main .origin {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  overflow: auto;
+  z-index: 15;
+  margin: 0;
+}
+main .origin-inner {
+  max-width: 1280px;
+  margin: auto;
+}
+main .origin-log,
+main .origin .n-path {
+  overflow: visible;
+  max-height: none;
+}
+main .origin-lanes {
+  position: relative;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+main .origin-stack button {
+  width: 40px;
+  height: 40px;
+}
+main .origin-stack {
+  bottom: 4px;
+}
+main .origin .linked {
+  outline: 2px solid var(--blue-1);
+}
+main .needle {
+  position: absolute;
+  width: 2px;
+  top: 0;
+  bottom: 0;
+  background: var(--ink);
+  pointer-events: none;
+}
+main .origin-picker select {
+  width: 70%;
+  text-transform: none;
+  font: 500 15px var(--sans);
+}
+main .origin-summary {
+  flex-wrap: wrap;
+}
+main .origin-axis {
+  font-size: 12px;
+}
+main .origin-top {
+  background: var(--paper);
+}
+main .origin .origin-log button {
+  height: auto;
+}
+main .origin-log button[aria-pressed='true'] strong {
+  color: var(--paper);
+}
+main .origin-controls button {
+  min-width: 40px;
+}
+main .origin-top button {
+  margin-left: 0;
+}
+main .origin-top strong {
+  margin-right: auto;
+}
+main .origin .origin-top {
+  flex-wrap: wrap;
+}
+main .origin .origin-stack button[aria-pressed='true']:not(.arrival):before {
+  background: var(--paper);
+}
+main .origin .origin-stack button:hover:before {
+  outline: 1px solid var(--ink);
+}
+@media (max-width: 1120px) {
+  main header .word {
+    width: 88px;
+  }
+  main .find span {
+    display: none;
+  }
+  main header .find {
+    border: 0;
+  }
+  main header {
+    padding: 0 var(--cell);
+  }
+  main nav button.chip {
+    padding: 0 5px;
+  }
+}
+@media (min-width: 801px) {
+  main .card .media {
+    height: auto;
+    aspect-ratio: 16/9;
+  }
+  main .slot .cover {
+    aspect-ratio: 16/9;
+  }
+  main .slot .media {
+    height: 100%;
+  }
+  main .reader .lead {
+    align-items: center;
+  }
+}
+@media (max-width: 800px) {
+  main header {
+    height: 90px;
+    padding: 0 var(--two) 42px;
+  }
+  main nav {
+    position: absolute;
+    top: 48px;
+    left: 0;
+    width: 100%;
+    padding: 0 var(--cell);
+    justify-content: safe center;
+  }
+  main .state {
+    font-size: 12px;
+    gap: 4px;
+  }
+  main .tools button {
+    padding: 0 4px;
+  }
+  main .tools {
+    gap: 0;
+  }
+  main .bar-title {
+    top: 90px;
+    right: 0;
+  }
+  main .emerging,
+  main.wide .emerging {
+    top: 132px;
+    bottom: var(--bar);
+  }
+  main.wide {
+    --bar: 120px;
+  }
+  main:not(.wide) {
+    --bar: 24px;
+  }
+  main .dateline {
+    flex-wrap: wrap;
+    gap: var(--cell);
+  }
+  main .reader .media {
+    width: 100%;
+    height: 156px;
+  }
+  main .zoom {
+    top: 90px;
+    left: 0;
+    right: auto;
+  }
+  main .dossier {
+    top: 132px;
+    max-height: 25vh;
+  }
+  main .hint {
+    font-size: 14px;
+  }
+  main .tip {
+    top: 132px;
+  }
+  main .chart {
+    height: 36px;
+  }
+  main footer.expanded {
+    padding-top: 12px;
+    gap: 0;
+  }
+  main footer .ranges {
+    justify-content: center;
+  }
+  main .origin-top span {
+    display: none;
+  }
+  main .origin-axis span {
+    font-size: 12px;
+  }
+  main .origin-picker select {
+    max-width: 60%;
+  }
+  main .sheet,
+  main .search {
+    top: 90px;
+  }
+  main .scan-filters button {
+    padding: 0 var(--cell);
+  }
+  main .scan-plot {
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main *,
+  main *::before {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+main .intro {
+  padding: 0 var(--three);
+  margin: var(--two) 0;
+}
+main .brief-list .action {
+  min-height: 40px;
+  padding: var(--two);
+}
+main .brief-actions button,
+.origin-link {
+  color: var(--blue-1);
+}
+main .origin-inner:focus-visible {
+  outline: 0;
+}
+main .com-head mark {
+  background: var(--blue-4);
+  color: var(--ink);
+  padding: 2px var(--cell);
+  display: inline-block;
+}
+main .tree-head {
+  position: absolute;
+  bottom: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--two);
+  width: 100%;
+  padding-bottom: var(--two);
+}
+main .tree-head h1 {
+  margin: 0;
+}
+.tree-head b {
+  width: var(--two);
+  height: var(--two);
+  display: inline-block;
+}
+main .slot.lit .card {
+  box-shadow: 2px 2px 0 var(--blue-2);
+}
+main .slot .card:hover .stats,
+main .slot .card:focus-within .stats {
+  display: flex;
+  z-index: 4;
+}
+main .slot .stats {
+  top: auto;
+  bottom: 0;
+  justify-content: space-around;
+  line-height: 1.2;
+}
+main .slot .selected:not(:focus-within):not(:hover) .stats {
+  display: none;
+}
+main .slot .type .copy {
+  min-height: 152px;
+}
+main .slot .copy a {
+  position: relative;
+}
+main .slot .stats button {
+  font-size: 12px;
+}
+main .meta {
+  white-space: normal;
+  letter-spacing: 0;
+}
+main .stats {
+  padding: 0 4px;
+}
+main .stats span {
+  display: inline;
+}
+main .drift-controls {
+  position: absolute;
+  bottom: calc(var(--bar) + var(--cell));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cell);
+  background: var(--paper);
+  z-index: 3;
+  padding: var(--cell);
+}
+main .drift-controls button {
+  white-space: nowrap;
+}
+main progress {
+  width: 80px;
+  height: var(--cell);
+  appearance: none;
+  accent-color: var(--ink);
+}
+main progress::-webkit-progress-bar {
+  background: var(--grid);
+}
+main progress::-webkit-progress-value {
+  background: var(--ink);
+}
+main .hero-note {
+  background: var(--paper);
+  padding: var(--two);
+  border: 1px solid var(--line);
+}
+main .reason {
+  margin: 0 0 var(--cell);
+}
+main .place {
+  font-size: 12px;
+}
+main .brief-list button[aria-pressed='true'] span {
+  color: inherit;
+}
+main .origin .origin-controls .primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+main .com-line[aria-pressed='true'] strong {
+  color: var(--paper);
+}
+main .origin .origin-log button[aria-pressed='true'] {
+  padding-left: var(--two);
+}
+main .signals button[aria-pressed='true'] strong {
+  color: inherit;
+}
+main .chart input[type='range'] {
+  display: block;
+}
+main.compact footer strong {
+  font-size: 12px;
+}
+main.compact footer .chip {
+  min-height: 40px;
+}
+main .axis {
+  font-size: 12px;
+}
+main .origin .n-path {
+  height: auto;
+}
+main .origin-top .help {
+  color: var(--blue-1);
+}
+main .n-content .n-source span,
+main .brief-list small {
+  font-size: 12px;
+}
+main .scan-actions button[title] {
+  border: 0;
+  color: var(--blue-1);
+}
+main .signal-detail .scan-label,
+main .signals button span {
+  letter-spacing: 0;
+}
+main .com-table {
+  max-height: none;
+  overflow: visible;
+}
+main .origin-log {
+  height: auto;
+}
+main .signals .spark {
+  margin: 0;
+}
+main .brief-list button {
+  min-width: 0;
+}
+main .origin .origin-feed {
+  overflow-wrap: anywhere;
+}
+main .tip {
+  animation: enter var(--ui);
+}
+main .origin .guide {
+  z-index: 20;
+}
+main .origin .origin-top .help {
+  margin-left: 0;
+}
+main .brief-actions {
+  flex-wrap: wrap;
+}
+main .controls label {
+  min-height: 40px;
+}
+main .origin .origin-top {
+  top: 0;
+}
+main .origin .origin-plot .origin-axis {
+  gap: 0;
+}
+main .loading {
+  display: flex;
+  gap: 4px;
+}
+main .loading b {
+  background: var(--blue-1);
+  width: var(--cell);
+  height: var(--cell);
+  animation: blink 0.8s steps(2) infinite;
+}
+main .loading b:nth-child(2) {
+  animation-delay: 0.2s;
+}
+main .loading b:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@media (max-width: 800px) {
+  main .tree-head {
+    flex-wrap: wrap;
+    gap: var(--cell);
+    padding-bottom: var(--cell);
+  }
+  main .tree-head h1 {
+    font-size: 22px;
+  }
+  main .tree-head span.prose {
+    font-size: 14px;
+    order: 3;
+    width: 100%;
+  }
+  main .tree-head b {
+    width: 12px;
+    height: 12px;
+  }
+  main .brief-list button {
+    flex: none;
+    width: 216px;
+  }
+  main .brief-list .action {
+    display: none;
+  }
+  main .com-table {
+    max-height: 280px;
+    overflow: auto;
+  }
+  main .drift-controls {
+    width: 100%;
+    gap: 0;
+    padding: 0;
+  }
+  main .drift-controls progress {
+    width: 40px;
+    margin: 0 6px;
+  }
+  main.drift .deck {
+    top: 48%;
+    max-height: calc(52dvh - var(--bar) - 44px);
+    padding-bottom: 0;
+  }
+  main.drift .slot {
+    flex-basis: 100%;
+  }
+  main .deck .stats {
+    position: static;
+    display: flex !important;
+  }
+  main .deck .stats button {
+    min-height: 40px;
+  }
+  main .deck .slot .card .media {
+    height: 100px;
+  }
+  main .deck .slot .type .copy {
+    min-height: 84px;
+  }
+  main .deck {
+    max-height: calc(40dvh - var(--bar) - 36px);
+    padding-bottom: 0;
+  }
+  main .briefing .dateline span {
+    font-size: 12px;
+  }
+  main .signals {
+    max-height: 260px;
+    overflow: auto;
+  }
+  main .origin .origin-plot .origin-axis span {
+    font-size: 12px;
+    letter-spacing: -0.06em;
+  }
+  main .origin .origin-plot .origin-axis span:nth-child(3) {
+    display: none;
+  }
+  main .dossier {
+    top: auto;
+    bottom: 40%;
+    max-height: 180px;
+    width: 100%;
+    max-width: none;
+    left: 0;
+  }
+  main .dossier button {
+    display: inline-block;
+  }
+  main .compact .expand {
+    min-height: 40px;
+  }
+  main .tourbox {
+    max-width: 90vw;
+  }
+  main .dateline h1 {
+    font-size: 22px;
+  }
+  main .axis {
+    letter-spacing: 0;
+  }
+  main .chart label {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  main .origin .origin-top button {
+    padding: 0;
+  }
+  main .scan-actions button.action {
+    padding: 0 var(--cell);
+  }
+  main .scan-note {
+    padding: var(--two);
+  }
+}
+@media (max-height: 780px) and (min-width: 801px) {
+  main .slot .card .media {
+    height: clamp(80px, 15vh, 128px);
+  }
+  main .slot .cover {
+    aspect-ratio: auto;
+  }
+  main .slot .copy {
+    padding: var(--cell);
+  }
+  main .slot .copy a {
+    -webkit-line-clamp: 2;
+  }
+}
+main .cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+main .n-profile a {
+  display: inline-flex;
+  align-items: center;
+}
+main .tree-head {
+  width: 100%;
+}
+main .tree-head b {
+  border: 1px solid var(--line);
+}
+main .zoom {
+  bottom: var(--bar);
+  right: var(--cell);
+  background: var(--paper);
+}
+main.drift .stats button:first-child {
+  display: none;
+}
+main .slot .card .stats {
+  position: static;
+  display: flex;
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  border: 0;
+}
+main .slot .card:is(:hover, :focus-within) .stats {
+  visibility: visible;
+  max-height: none;
+}
+main .origin .origin-lanes {
+  touch-action: none;
+}
+main .origin .origin-log button {
+  min-height: 48px;
+}
+main .origin-log button span {
+  overflow-wrap: anywhere;
+}
+main
+  :is(
+    .reader .note > span,
+    .signal-detail .scan-label,
+    .signals button > span:last-child,
+    .scan-head span,
+    .com-links span,
+    .origin-summary span,
+    .com-label,
+    .signal-detail a > span,
+    .origin-link,
+    .origin-by,
+    .n-content small,
+    .n-tags,
+    .dateline span,
+    .brief-list small,
+    .n-source span,
+    .meta,
+    .n-profile,
+    .com-head details > div,
+    .reader .lead small,
+    .proof small,
+    .signal-detail .scan-scale,
+    .origin .origin-note,
+    .sheet summary,
+    .scan-filters button:last-child,
+    .signal-detail button[title]
+  ) {
+  font: 500 14px/1.4 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+main .edition .brief-list .action {
+  border-bottom: 0;
+}
+main .origin .origin-inner .origin-axis {
+  padding: 0 12px 8px;
+}
+main .origin .origin-inner .origin-axis span {
+  white-space: nowrap;
+}
+main .origin .origin-lanes .needle:before {
+  content: '';
+  position: absolute;
+  inset: 0 -8px;
+  pointer-events: auto;
+  cursor: grab;
+}
+main .axis span:last-child {
+  margin-right: var(--two);
+}
+main .sheet p {
+  padding: var(--cell) 0;
+}
+main .sheet summary {
+  color: var(--blue-1);
+}
+main .guide {
+  margin: auto;
+}
+main .narrative .n-path {
+  overscroll-behavior: auto;
+}
+main .slot .copy a {
+  min-height: 40px;
+}
+@media (min-width: 801px) {
+  main .slot .card .stats {
+    position: absolute;
+    top: 100%;
+    bottom: auto;
+  }
+  main .slot:nth-child(n + 3) .card .stats {
+    top: auto;
+    bottom: 100%;
+  }
+  main .slot .card:is(:hover, :focus-within) .stats {
+    outline: 1px solid var(--line);
+  }
+  main .drift-controls {
+    gap: var(--two);
+  }
+  main .reader .lead .media {
+    height: 176px;
+  }
+}
+@media (max-width: 800px) {
+  main .slot .card .stats {
+    max-height: none;
+    visibility: visible;
+  }
+  main .tree-head span.prose {
+    white-space: normal;
+    line-height: 1.2;
+  }
+  main .tree-head {
+    justify-content: space-between;
+  }
+  main .zoom {
+    right: auto;
+    bottom: auto;
+  }
+  main .origin .origin-inner .origin-axis {
+    padding-inline: 0;
+  }
+  main .origin .origin-controls {
+    flex-wrap: wrap;
+  }
+  main .dateline span {
+    font-size: 14px;
+  }
+  main .tools .action {
+    max-width: 104px;
+  }
+  main .bar-title span {
+    font-size: 14px;
+  }
+  main .tree .tiles > button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    gap: 2px;
+  }
+  main .tree .tiles > button strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  main .drift-controls .action {
+    padding: 0 8px;
+  }
+}
+main .brief-actions button.secondary {
+  color: var(--ink);
+}
+main .dateline span:last-child {
+  display: flex;
+}
+main .origin-inner .origin-controls button {
+  height: auto;
+  min-height: 40px;
+}
+main .origin .origin-controls {
+  gap: var(--cell);
+}
+main .tree-head h1 {
+  white-space: nowrap;
+}
+main .slot .card:not(.selected):focus-within .stats {
+  display: flex;
+}
+main footer .ranges button:disabled {
+  border: none;
+}
+main .reader .lead {
+  align-items: center;
+}
+main .brief-list button strong {
+  overflow-wrap: anywhere;
+}
+main .drift-controls .primary {
+  font-size: 12px;
+}
+@media (max-width: 800px) {
+  main .tree-head h1 {
+    margin: 0;
+  }
+  main .tree-head {
+    padding-bottom: 6px;
+  }
+  main .tree-head span.prose {
+    max-width: 100%;
+  }
+  main .thumbs {
+    bottom: 24px;
+  }
+  main .thumbs button {
+    width: 40px;
+    height: 40px;
+  }
+  main .deck .slot .card .stats {
+    display: flex;
+  }
+  main .deck .slot .card .stats button {
+    min-height: 40px;
+  }
+  main .deck .slot .card .media {
+    height: clamp(60px, 11vh, 100px);
+  }
+  main .deck .slot .card .copy {
+    padding: var(--cell) var(--two);
+  }
+  main .deck .slot .card .copy a {
+    font-size: 15px;
+  }
+  main .deck .slot .card .meta {
+    font-size: 12px;
+    margin-bottom: var(--cell);
+  }
+  main .deck .slot .card .stats {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  main .drift-controls {
+    bottom: var(--bar);
+  }
+  main .origin .origin-summary span {
+    white-space: normal;
+    flex-shrink: 1;
+  }
+  main .signals button strong {
+    overflow-wrap: anywhere;
+  }
+  main .compact footer .ranges {
+    display: none;
+  }
+  main .guide {
+    max-height: 80dvh;
+    overflow: auto;
+  }
+}
+main[data-dark='true'] .card.type {
+  background: var(--card);
+}
+main .tree .tiles > button strong {
+  display: block;
+  width: 100%;
+}
+main .tree .tiles > button {
+  line-height: 1.2;
+}
+main .tree .tiles > button i {
+  margin-left: 4px;
+}
+main .tree-head {
+  z-index: 1;
+}
+main .tree .preview {
+  max-width: 272px;
+}
+main .tree .tiles > button:hover {
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+main .tree .tiles > button strong {
+  line-height: 1.12;
+}
+main .brief-list button strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+main .origin .origin-lanes .needle {
+  z-index: 1;
+}
+main .origin .origin-stack {
+  z-index: 2;
+}
+main .origin .origin-log button:hover {
+  background: var(--blue-4);
+}
+main .guide strong {
+  font-size: var(--headline);
+}
+main .chart label {
+  padding-inline: 4px;
+}
+main .origin .origin-log button span {
+  line-height: 1.4;
+}
+main .tree-head .prose {
+  color: var(--ink);
+}
+main .slot .card:hover .stats,
+main .slot .card:focus-within .stats {
+  display: flex;
+}
+main .origin .origin-summary h2 {
+  min-width: 0;
+}
+main .sheet details {
+  padding: 0;
+}
+main .narrative summary {
+  display: flex;
+  flex-wrap: wrap;
+}
+main .scan-head span {
+  line-height: 1.35;
+}
+main .scan-head h1 {
+  margin: 0;
+}
+main .com-links button span:last-child {
+  color: var(--blue-1);
+}
+main .origin .origin-inner .origin-note {
+  margin-top: var(--cell);
+}
+main .tree .tiles > button:focus-visible {
+  z-index: 2;
+}
+main .drift-controls .secondary {
+  min-height: var(--hit);
+}
+main .slot.lit .card {
+  outline-color: var(--ink);
+}
+@media (max-width: 800px) {
+  main footer.expanded {
+    display: grid;
+    grid-template-columns: 40px 40px 1fr;
+    grid-template-rows: 60px 40px;
+    align-content: space-between;
+    padding: 6px 12px 0;
+  }
+  main footer.expanded .ranges {
+    grid-column: 1/-1;
+  }
+  main footer.expanded .chart {
+    height: 36px;
+    margin-top: 6px;
+  }
+  main footer.expanded .chart input[type='range'] {
+    height: 36px;
+  }
+  main footer.expanded .axis {
+    top: 40px;
+  }
+  main footer.expanded .chart label {
+    max-width: 100%;
+    overflow: visible;
+    letter-spacing: -0.03em;
+  }
+  main .tree-head span.prose {
+    font-size: 14px;
+  }
+  main .tree .tiles > button strong {
+    max-height: 2.24em;
+    overflow: hidden;
+  }
+  main .thumbs img {
+    width: 40px;
+    height: 32px;
+  }
+  main .slot .stats {
+    gap: 4px;
+  }
+  main .drift-controls {
+    justify-content: space-around;
+  }
+  main .origin .origin-axis {
+    flex-wrap: nowrap;
+  }
+  main .origin .origin-log {
+    max-height: none;
+  }
+  main .signals button > span:last-child {
+    font-size: 14px;
+  }
+  main .bar-title {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main .emerging,
+  main .search,
+  main .sheet,
+  main .deck,
+  main .origin {
+    scroll-behavior: smooth;
+  }
+  main details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--ui),
+      content-visibility var(--ui) allow-discrete;
+  }
+  main details[open]::details-content {
+    block-size: auto;
+    overflow: visible;
+  }
+  @supports (interpolate-size: allow-keywords) {
+    main details {
+      interpolate-size: allow-keywords;
+    }
+  }
+}
+main .dossier .action.secondary {
+  border: var(--edge);
+  color: var(--ink);
+}
+main .slot .card .meta {
+  line-height: 1.3;
+}
+main .slot .stats,
+main .tools .state,
+main .zoom {
+  color: var(--ink);
+}
+main .reader .brief-actions {
+  gap: var(--cell);
+}
+@media (max-width: 800px) {
+  main .tree-head span.prose {
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  main .tree-head h1 {
+    font-size: 22px;
+  }
+  main .origin .origin-top {
+    gap: var(--cell);
+  }
+}
+main header .word {
+  width: 92px;
+  height: 28px;
+}
+@media (max-width: 800px) {
+  main header .word {
+    width: 69px;
+    height: 21px;
+  }
+}
+@media (min-width: 801px) {
+  main.globe-screen.six-up .slot .card .cover {
+    height: min(calc(var(--cw) * 0.5625), calc(var(--story-height) - 80px));
+    aspect-ratio: auto;
+  }
+  main.globe-screen.six-up .slot .card .media {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  main.globe-screen.six-up .slot .copy {
+    padding: 8px;
+  }
+  main.globe-screen.six-up .slot .meta {
+    font-size: 12px;
+    line-height: 16px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  main.globe-screen.six-up .slot .photo .copy a {
+    -webkit-line-clamp: 2;
+    line-height: 20px;
+  }
+  main.globe-screen.six-up .slot .type .copy {
+    min-height: min(152px, var(--story-height));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  main.globe-screen.six-up .slot .type .copy a {
+    -webkit-line-clamp: 4;
+  }
+}
+@media (min-width: 801px) {
+  main header {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  }
+  main header .tools {
+    justify-self: end;
+  }
+  main.earth-view .zoom {
+    right: calc(min(288px, 25vw - 24px) + 24px);
+  }
+}
+@media (min-width: 801px) and (max-width: 1000px) {
+  main header .tools {
+    max-width: 220px;
+  }
+  main header .tools .state {
+    white-space: nowrap;
+  }
+}

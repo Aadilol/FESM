@@ -1,0 +1,54 @@
+:root,
+main {
+  --cell: 8px;
+  --paper: #e9f0ee;
+  --grid: #d3dedb;
+  --grid-tint-a: #dce7f7;
+  --grid-tint-b: #ddefe3;
+  --grid-tint-c: #ede3f2;
+  --ink: #0c1822;
+  --ink-2: #5b6b76;
+  --blue-1: #1d5cff;
+  --blue-2: #4f8bff;
+  --blue-3: #9fc3ff;
+  --blue-4: #d6e6ff;
+  --signal: #ff9a1f;
+  --card: #fff;
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
+  --mono: 'Geist Mono Variable', monospace;
+  --sans: 'Geist Variable', sans-serif;
+  --label: 12px;
+  --hit: 40px;
+  --offset: 2px;
+  --ui: 140ms ease-out;
+  --active: var(--ink);
+  --on-active: var(--paper);
+  --edge: 1px solid var(--ink);
+  --small: 13px;
+  --body: 15px;
+  --headline: 22px;
+  --display: 40px;
+  --two: calc(2 * var(--cell));
+  --three: calc(3 * var(--cell));
+  --four: calc(4 * var(--cell));
+  --bar: calc(11 * var(--cell));
+}
+main[data-dark='true'] {
+  --paper: #0a1017;
+  --grid: #16212b;
+  --ink: #eef5fc;
+  --ink-2: #a3b5c1;
+  --blue-1: #d6e6ff;
+  --blue-2: #9fc3ff;
+  --blue-3: #4f8bff;
+  --blue-4: #1d5cff;
+  --card: #15212b;
+  color-scheme: dark;
+}
+@media (max-width: 800px) {
+  :root,
+  main {
+    --cell: 6px;
+    --bar: 24px;
+  }
+}
