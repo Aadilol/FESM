@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    init: true
+    environment:
+      FESM_ENV: production
+    volumes:
+      - news:/app/.murmur-production
+    restart: unless-stopped
+    stop_grace_period: 190s
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      FESM_DOMAIN: ${FESM_DOMAIN:?Set FESM_DOMAIN to the public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  news:
+  certificates:
+  config:

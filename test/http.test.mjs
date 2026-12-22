@@ -1,0 +1,58 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
+import { settings, webServer, loadSite } from '../server/http.ts'
+import { createStore } from '../server/store.ts'
+
+test('server requires explicit environment and validates bind settings', () => {
+  for (const FESM_ENV of [undefined, 'development', 'prod'])
+    assert.throws(() => settings({ FESM_ENV }), /FESM_ENV/)
+  assert.deepEqual(settings({ FESM_ENV: 'production' }), { host: '127.0.0.1', port: 8080 })
+  for (const PORT of ['0', '65536', '80x', ''])
+    assert.throws(() => settings({ FESM_ENV: 'staging', PORT }), /PORT/)
+  assert.throws(() => settings({ FESM_ENV: 'staging', HOST: 'bad' }), /HOST/)
+})
+
+test('compiled site, private files, health and live API use one listener', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'fesm-web-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'assets'))
+  const write = (name, text) => writeFileSync(join(dir, name), text)
+  write('index.html', '<script src="/assets/index-12345678.js"></script>')
+  write('fesm.svg', '<svg/>')
+  write('FESM.html', 'private archive')
+  assert.throws(() => loadSite(dir), /Incomplete/)
+  write('assets/index-12345678.js', 'export {}')
+  const store = createStore(new DatabaseSync(':memory:'), async (source, published) => [{
+    source, published, title: 'Space exploration', tags: '', url: 'https://example.org/story',
+  }])
+  const server = webServer(store, loadSite(dir))
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await store.close()
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const get = (path, method = 'GET') =>
+    fetch('http://127.0.0.1:' + server.address().port + path, { method })
+  assert.equal((await get('/healthz')).status, 200)
+  assert.match(await (await get('/?test=1')).text(), /script/)
+  const asset = await get('/assets/index-12345678.js', 'HEAD')
+  assert.equal(asset.status, 200)
+  assert.match(asset.headers.get('cache-control'), /immutable/)
+  assert.equal(await asset.text(), '')
+  for (const path of ['/FESM.html', '/.env.server', '/server/start.ts', '/api/unknown', '/.murmur/pulse.sqlite'])
+    assert.equal((await get(path)).status, 404)
+  assert.equal((await get('/api/pulse', 'POST')).status, 405)
+  assert.equal((await get('/api/history?hours=8')).status, 400)
+  const live = await get('/api/pulse')
+  assert.equal(live.headers.get('cache-control'), 'no-store')
+  assert.ok((await live.json()).clusters.length)
+  assert.ok((await (await get('/api/history?hours=24')).json()).first)
+  store.healthy = () => false
+  assert.equal((await get('/healthz')).status, 503)
+})

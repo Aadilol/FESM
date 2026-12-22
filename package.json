@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node --env-file-if-exists=.env.server server/start.ts",
     "environment": "node scripts/environment.mjs",
     "dev:staging": "node scripts/staging.mjs",
     "dev": "vite --host 127.0.0.1",

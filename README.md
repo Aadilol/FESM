@@ -8,7 +8,7 @@ Use Node 24 and run `npm ci` from the repository root. Run `npm run environment`
 | --- | --- | --- |
 | Development (default) | `npm run dev` on 5173 | `.murmur/` (existing history) |
 | Local staging | `npm run dev:staging` on 5174 | `.murmur-staging/` (initially empty) |
-| Production | Reserved for the production service | `.murmur-production/` |
+| Production | `npm start` with FESM_ENV=production | `.murmur-production/` |
 
 Each directory owns its SQLite database, journal files and model cache. The first semantic run in a new environment may download the model. The staging command sets FESM_ENV only for its own process and children. For separate collection commands, set the process variable explicitly in a dedicated PowerShell terminal.
 
@@ -24,6 +24,29 @@ Use only `development`, `staging` or `production`. Set FESM_ENV in the shell or 
 The tag `mvp-baseline` records the original code before environment separation. Start changes on `codex/<feature>` branches from main. Run `npm test` and `npm run build`, check local staging, then merge reviewed changes to main. Tag each shipped revision and record the database version alongside it. Git tracks code only. Reverting a commit does not restore the database. Keep independent database backups and push code to a private remote once one is configured.
 
 FESM opens on Globe. On desktop, up to six cards follow the visible regions. FESM maps recent public posts onto a rotating globe. A local Node server samples 21 feeds and saves short publisher excerpts, titles, tags, timestamps, source names and public URLs in SQLite. The browser receives topic counts, hourly activity and linked samples. The database stays on this machine. Geographic lookups send public account handles to DEV or GitHub. Opening a story visits the original site.
+
+## Compiled Node server
+
+Use Node 24 from the repository root. To exercise the production code locally with staging data, use a fresh terminal with no FESM_ENV, HOST or PORT overrides. Save any standalone export outside dist before rebuilding. Vite clears dist on a normal build.
+
+```powershell
+npm ci
+npm run build
+Copy-Item server.env.example .env.server
+npm start
+```
+
+Copy the example only on first setup. Open http://127.0.0.1:8080/ and check http://127.0.0.1:8080/healthz. Stop the local staging Vite process first so only one instance manages staging data. The Node service serves the compiled app, /api/pulse and /api/history. It loads the frontend into memory at startup. Restart after each build. Health checks verify that the service can read the SQLite feed table. A 200 response does not indicate feed freshness.
+
+Only npm start loads the optional .env.server file. Shell settings take precedence. The service requires FESM_ENV=staging or production. HOST defaults to 127.0.0.1 and PORT to 8080. Bind a wildcard address only on a private network behind a reverse proxy. Collection scripts still require the corresponding shell environment. Until the scheduled collector is installed, opening the live app triggers feed refreshes.
+
+## Single-host deployment configuration
+
+The Dockerfile builds the UI and runs Node directly as a non-root user. The production Compose stack contains one app process and a Caddy reverse proxy. Configure FESM_DOMAIN as a bare hostname in the deployment environment. Point its DNS records at the host and make ports 80 and 443 available for [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https). The Node port stays inside the Compose network.
+
+Validate with `docker compose -p fesm config --quiet` and build with `docker compose -p fesm build`. When ready to publish, run `docker compose -p fesm up -d`. Inspect `docker compose -p fesm ps`, the logs and the public /healthz route. Check the globe and history API through HTTPS. The restart policy handles process exits. An unhealthy status alone does not restart the process.
+
+Keep the project name fixed across releases to reuse the news and certificate volumes. The first production volume starts empty. Never use down -v on that project unless intentionally deleting its data. Take a verified backup before updates. Allow 190 seconds for shutdown to drain requests and finish pending work. Use a different host or isolated stack and storage for staging.
 
 ## Country news
 
