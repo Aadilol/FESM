@@ -126,9 +126,12 @@ export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
     setPlaying(!playing)
   }
   function changeRange(h: RangeHours, requested?: number) {
-    restoreAt.current = h === hours ? undefined : requested
+    restoreAt.current = requested === 0 ? restoreAt.current : requested
     if (h === hours) {
-      if (requested !== undefined) jump(requested)
+      if (!loading) {
+        restoreAt.current = undefined
+        if (requested !== undefined) jump(requested)
+      }
       return
     }
     setPlaying(false)
