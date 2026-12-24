@@ -69,7 +69,6 @@ export function Geographic({
 }) {
   const [latest, sort] = useState(false)
   const [inView, switchTab] = useState(false)
-  const [pin, save] = useState('')
   const points = l.flat ? countries.map(place=>flatPoint(place.lon,place.lat,yaw,pitch)) : project(yaw, pitch, anchors)
   const { cx, cy, radius, c, snap, w, h, mobile } = l
   const pins = [...news]
@@ -209,8 +208,6 @@ export function Geographic({
         sort={sort}
         inView={inView}
         switchTab={switchTab}
-        pin={pin}
-        save={save}
         rightClosed={rightClosed} hideView={hideView}
         folded={folded}
         fold={fold}

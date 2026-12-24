@@ -8,6 +8,7 @@ import { offline } from './pulse.ts'
 import { StoryCoverage } from './StoryCoverage.tsx'
 import { Media } from './Card.tsx'
 import { IntelligenceTabs, views, type IntelligenceView } from './Intelligence.tsx'
+import { PinsContext } from './Pinned.tsx'
 import { usePanelTransition } from './usePanelTransition.ts'
 import { Narrative } from './Narrative.tsx'
 import './evolution.css'
@@ -18,8 +19,7 @@ export type StoryOptions = {
   edition?: number
   story?: EventStory
   onCountry?: () => void
-  onPin?: (pinned: boolean) => void
-  pinned?: boolean
+  updateSummary?: string
 }
 
 export const EvolutionContext = createContext<(report: NewsReport, at?: number, options?: StoryOptions) => void>(() => {})
@@ -42,11 +42,12 @@ type Props = StoryOptions & {
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report, at, opener, inferred, onResumed, resume, close, rewind, frameFor, story, narrative, onCountry, pinned, onPin}: Props) {
+export function EvolutionPanel({report, at, opener, inferred, onResumed, resume, close, rewind, frameFor, story, narrative, onCountry, updateSummary}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<IntelligenceView>(resume ? 'Timeline' : 'Overview')
   const [broken, failImage] = useState(false)
-  const [isPinned, setPinned] = useState(!!pinned)
+  const pins = useContext(PinsContext)
+  const isPinned = !!pins?.hasStory(report)
   const tracked = !!report.eventId && !offline
   const available = views.filter(name => name === 'Overview' || name === 'Coverage' ||
     (name === 'Perspectives' && (tracked || !!narrative)) || (name === 'Timeline' && tracked))
@@ -65,12 +66,18 @@ export function EvolutionPanel({report, at, opener, inferred, onResumed, resume,
     <div>
       <div className="evo-header">
         <span>Story details</span>
-        <Button level="tertiary" autoFocus onClick={() => closePanel()}>Close</Button>
+        <div className="story-panel-actions">
+          {pins && <Button aria-pressed={isPinned} onClick={() => pins.toggleStory(report,at)}>
+            {isPinned ? 'Unpin story' : 'Pin story'}
+          </Button>}
+          <Button level="tertiary" autoFocus onClick={() => closePanel()}>Close</Button>
+        </div>
       </div>
       <div className="story-detail-heading">
         <p>{country(report.code)} · {report.source} · {stamp.format(report.published)}</p>
         <h2 id="story-detail-title">{report.title}</h2>
       </div>
+      {updateSummary && <p className="story-pin-update">{updateSummary} since you last opened this story</p>}
       <IntelligenceTabs view={view} change={setView} available={available}/>
       {view === 'Overview' && <section>
         {image && !broken && <div className="story-detail-media"><Media url={image} fail={() => failImage(true)}/></div>}
@@ -79,10 +86,6 @@ export function EvolutionPanel({report, at, opener, inferred, onResumed, resume,
         <div className="story-detail-actions">
           <Link className="action primary" href={report.url}>Read original article ↗</Link>
           {onCountry && <Button level="tertiary" onClick={() => closePanel(onCountry)}>Explore country →</Button>}
-          {onPin && <Button level="tertiary" aria-pressed={isPinned} onClick={() => {
-            onPin(!isPinned)
-            setPinned(!isPinned)
-          }}>{isPinned ? 'Unpin story' : 'Pin story'}</Button>}
         </div>
       </section>}
       {view !== 'Overview' && <section aria-label={view}>

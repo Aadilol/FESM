@@ -24,8 +24,6 @@ export function CountryNews({
   sort,
   inView,
   switchTab,
-  pin,
-  save,
   rightClosed,hideView,
   folded,
   fold,
@@ -60,8 +58,6 @@ export function CountryNews({
   sort: (value: boolean) => void
   inView: boolean
   switchTab: (value: boolean) => void
-  pin: string
-  save: (url: string) => void
   rightClosed:boolean
   hideView:(v:boolean)=>void
   folded: boolean
@@ -165,10 +161,8 @@ export function CountryNews({
     openDetails(report, asOf, {story})
   }, [headline, national, asOf, openDetails])
 
-  const pinned = pin ? [...allStories.values()].flat().find(story => story.lead.url === pin) : undefined
   const rail = balancedRail(visible, stories, capacity + 6)
   const choices = rail.map(id => stories.get(id)![0])
-  if (pinned) choices.unshift(pinned)
   const { cards, headlines, inView: visibleCards } = splitHeadlines(index, rightClosed ? [] : choices, capacity)
   const deckRef = useRef<HTMLElement>(null)
   const positions = useRef(new Map<Element,number>())
@@ -209,12 +203,11 @@ export function CountryNews({
       <aside ref={deckRef} className="press-deck" aria-label="Stories in view">
         {cards.slice(0, capacity).map((story, i) => {
           const id = countries.findIndex(c => c.code === story.lead.code)
-          return <PressCard key={story.lead.url} story={story} featured={i === 0} pinned={story === pinned}
+          return <PressCard key={story.lead.url} story={story} featured={i === 0}
             lit={id === hover} preview={value => preview(value ? id : -1)}
             open={opener => openDetails(story.lead, asOf, {
               opener,
-              story, onCountry: () => choose(id), pinned: pin === story.lead.url,
-              onPin: value => save(value ? story.lead.url : ''),
+              story, onCountry: () => choose(id),
             })} />
         })}
       </aside>
@@ -493,14 +486,12 @@ function Picture({ story }: { story: EventStory }) {
 function PressCard({
   story,
   featured,
-  pinned,
   lit,
   preview,
   open,
 }: {
   story: EventStory
   featured: boolean
-  pinned: boolean
   lit: boolean
   preview: (v: boolean) => void
   open: (el: HTMLButtonElement) => void
@@ -520,7 +511,6 @@ function PressCard({
       <Picture story={story} />
       <span className="press-copy">
         <small>
-          {pinned ? 'Pinned · ' : ''}
           {countryName(lead.code)} ·{' '}
           {story.shared ? 'Cross-border' : categoryLabel(lead.category)} ·{' '}
           {age(lead.published)}

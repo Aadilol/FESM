@@ -1621,7 +1621,7 @@ main footer.time-machine.expanded .axis { top: 42px; }
 }
 
 main footer.time-machine {
-  height: var(--bar);
+  height: var(--timeline-edge, var(--bar));
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: max(var(--cell), env(safe-area-inset-left));
   padding-right: max(var(--cell), env(safe-area-inset-right));

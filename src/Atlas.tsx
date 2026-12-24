@@ -1,3 +1,5 @@
+import { PinnedTray, PinsContext, usePins } from './Pinned.tsx'
+import type { PinRow } from './pins.ts'
 import { blend, panelSpace } from './choreography.ts'
 import { usePanels, useStaggeredCards } from './useChoreography.ts'
 import { transitionPage } from './motion.ts'
@@ -163,6 +165,7 @@ export default function Atlas() {
   const pulse = usePulse(!!trace),
     m = useTimeMachine(live && !trace, incoming?.depth ?? (incoming?.at ? 168 : 24)),
     data = live ? pulse.data : (m.moment ?? emptySnapshot)
+  const bookmarks = usePins(pulse.data)
   const awaitingPulse = live && !pulse.data.asOf && !offline
   const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
   const { clusters, discovery, asOf } = data
@@ -289,7 +292,9 @@ export default function Atlas() {
   const l = layout(w, h, zoom, focus),
     { c, snap, mobile } = l
   const full = expanded || (!collapsed && !mobile && !directory && h >= 780)
-  const timelineHeight = full ? 144 : 40
+  const footerHeight = full ? 144 : 40
+  const pinHeight = bookmarks.rows.length ? 48 : 0
+  const timelineHeight = footerHeight + pinHeight
   const landscape = mobile && w >= 560 && h <= 500
   const newsTop = snap(Math.max(210, Math.min(h * .61, h - timelineHeight - 140)))
   const deckTop = snap(Math.max(176, Math.min(h * .60, h - timelineHeight - 154)))
@@ -298,7 +303,7 @@ export default function Atlas() {
     l.cy = snap((h + 16) / 2)
     l.radius = Math.max(
       8,
-      snap(Math.min(352, w * 0.239, (h - (geographic ? 304 : 224)) / 2) * zoom * (focus ? 1.12 : 1)),
+      snap(Math.min(352, w * 0.239, (h - pinHeight - (geographic ? 304 : 224)) / 2) * zoom * (focus ? 1.12 : 1)),
     )
   }
   if (tab === 'Globe' && mobile) {
@@ -330,7 +335,7 @@ export default function Atlas() {
   if (geographic && projection > 0) {
     const width = mobile ? (w>=560 && h<=500 ? w/2 : w) :
       w-space.left-space.right
-    const height = mobile ? (landscape ? h - timelineHeight - 170 : newsTop - 182) : h - 290
+    const height = mobile ? (landscape ? h - timelineHeight - 170 : newsTop - 182) : h - pinHeight - 290
     const mapRadius = Math.max(60,Math.min(width/2-c,height))*zoom
     l.radius = snap(l.radius + (mapRadius-l.radius)*projection)
   }
@@ -922,16 +927,35 @@ export default function Atlas() {
     }
   })
 
-  return (
-    <EvolutionContext.Provider value={(report, cutoff, options) => {
+  function openStory(report:NewsReport, cutoff?:number, options?:StoryOptions) {
+    m.pause()
+    const at = cutoff ?? asOf
+    const story = options?.story ?? newsByCountry(pulse.data.news ?? [], at, 168, 'All news')
+      .get(countries.findIndex(c => c.code === report.code))
+      ?.find(item => item.reports.some(candidate => reportKey(candidate.url) === reportKey(report.url)))
+    if (live && !offline && !options?.resume && report.eventId) visit.openedEvent(report.eventId, at)
+    showEvolution({ ...options, story, report, at })
+    bookmarks.openStory(report,at)
+  }
+  function openPinned(row:PinRow) {
+    const latest = pulse.data
+    if ('report' in row) {
+      openStory(row.report,latest.asOf || row.pin.through,{
+        resume:!!row.report.eventId && !offline,
+        updateSummary:row.change,
+      })
+    } else if (row.group) {
       m.pause()
-      const at = cutoff ?? asOf
-      const story = options?.story ?? newsByCountry(pulse.data.news ?? [], at, 168, 'All news')
-        .get(countries.findIndex(c => c.code === report.code))
-        ?.find(item => item.reports.some(candidate => reportKey(candidate.url) === reportKey(report.url)))
-      if (live && !offline && !options?.resume && report.eventId) visit.openedEvent(report.eventId, at)
-      showEvolution({ ...options, story, report, at })
-    }}>
+      setTrace({
+        snapshot:latest, frames:m.frames.filter(frame => frame.asOf <= latest.asOf),
+        initial:row.group, topic:row.group.anchor, replay:false, resume:true, updateSummary:row.change,
+      })
+    }
+  }
+
+  return (
+    <PinsContext.Provider value={bookmarks}>
+    <EvolutionContext.Provider value={openStory}>
     <main
       onPointerDownCapture={event => {
         if (!(event.target as Element).closest('.geo-pin')) return
@@ -975,6 +999,7 @@ export default function Atlas() {
           '--cw': cw + 'px',
           '--mobile-news-top': newsTop + 'px',
           '--mobile-deck-top': deckTop + 'px',
+          '--timeline-edge': 'calc(' + footerHeight + 'px + env(safe-area-inset-bottom))',
           '--bar': 'calc(' + timelineHeight + 'px + env(safe-area-inset-bottom))',
           '--story-height': Math.floor(cardBand / cardRows / c) * c - 16 + 'px',
         } as React.CSSProperties
@@ -1610,6 +1635,7 @@ export default function Atlas() {
           }}
         />
       )}
+      <PinnedTray rows={bookmarks.rows} compact={mobile} open={openPinned} remove={bookmarks.remove}/>
       <Timeline
         m={m} reportHours={reportHours} setReportHours={setReportHours} fixedWindow={fixedWindow}
         count={awaitingPulse ? {unit: 'post'} : timelineCount}
@@ -1683,5 +1709,6 @@ export default function Atlas() {
         }}/>}
     </main>
     </EvolutionContext.Provider>
+    </PinsContext.Provider>
   )
 }

@@ -1,7 +1,8 @@
+import { ConversationPinButton, PinsContext } from './Pinned.tsx'
 import { transitionPage } from './motion.ts'
 import { Button, Link } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useEffect, useContext } from 'react'
 import { digest } from './brief.ts'
 import type { Conversation, Snapshot, Story } from './topics.ts'
 import { Media } from './Card.tsx'
@@ -126,6 +127,10 @@ export function Briefing({
 
 function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof digest>[number] }) {
   const { group, posts, theme, angle, recent, prior, joined } = b
+  const pins = useContext(PinsContext)
+  useEffect(() => {
+    pins?.openConversation(group,data.discovery.asOf || data.asOf)
+  }, [group.key])
   const [failed, fail] = useState('')
   const pic = (p: Story) => data.media?.[p.url] || p.image
   const lead =
@@ -219,6 +224,7 @@ function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof dige
         </p>
       </div>
       <div className="brief-actions">
+        <ConversationPinButton group={group} at={data.discovery.asOf || data.asOf}/>
         <Button onClick={() => trace(group)}>Trace origin →</Button>
         <Button onClick={() => explore(group)}>On globe →</Button>
       </div>

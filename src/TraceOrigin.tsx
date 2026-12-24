@@ -1,8 +1,9 @@
+import { ConversationPinButton, PinsContext } from './Pinned.tsx'
 import { usePanelTransition } from './usePanelTransition.ts'
 import { useModalFocus } from './accessibility.ts'
 import { Help, Button, Disclosure } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { type Moment } from './history.ts'
 import { elapsed, traceOrigin } from './origin.ts'
 import { topics, type Snapshot, type Conversation } from './topics.ts'
@@ -15,6 +16,8 @@ export type Session = {
   frames: Moment[]
   initial?: Conversation
   opener?: HTMLElement
+  resume?: boolean
+  updateSummary?: string
   topic: number
   replay: boolean
 }
@@ -35,6 +38,10 @@ export function TraceOrigin({ session, close, locate }: Props) {
   }, [snapshot, topic])
   const [key, choose] = useState(initial?.key ?? groups[0]?.key)
   const group = groups.find((g) => g.key === key)
+  const pins = useContext(PinsContext)
+  useEffect(() => {
+    if (group) pins?.openConversation(group,snapshot.discovery.asOf || snapshot.asOf)
+  }, [group?.key,snapshot.asOf])
   const dismiss = usePanelTransition(dialog, {opener:session.opener})
   const closePanel = () => dismiss(close)
   useModalFocus(dialog, true, '.trace-close')
@@ -71,6 +78,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
           <span>
             {replay ? 'Replay' : 'As of'} · {stamp.format(snapshot.asOf)}
           </span>
+          {group && <ConversationPinButton group={group} at={snapshot.discovery.asOf || snapshot.asOf}/>}
           <Help view="Trace" />
           <button className="trace-close" onClick={closePanel}>Close ×</button>
         </div>
@@ -86,7 +94,9 @@ export function TraceOrigin({ session, close, locate }: Props) {
                 ))}
               </select>
             </label>
-            <Trail key={key} group={group} frames={frames} snapshot={snapshot} locate={(item,time) => dismiss(() => locate(item,time))} />
+            {key === initial?.key && session.updateSummary &&
+              <p className="story-pin-update">{session.updateSummary} since you last opened this conversation</p>}
+            <Trail resume={session.resume && key === initial?.key} key={key} group={group} frames={frames} snapshot={snapshot} locate={(item,time) => dismiss(() => locate(item,time))} />
           </>
         ) : (
           <div className="origin-empty">
@@ -107,18 +117,20 @@ function count(n: number, label: string) {
 }
 function Trail({
   group,
+  resume,
   frames,
   snapshot,
   locate,
 }: {
   group: Conversation
+  resume?: boolean
   frames: Moment[]
   snapshot: Snapshot
   locate: Props['locate']
 }) {
   const [view, change] = useState<IntelligenceView>('Spread')
   const events = useMemo(() => traceOrigin(group, frames, snapshot), [group, frames, snapshot])
-  const [index, set] = useState(0),
+  const [index, set] = useState(resume ? Math.max(0,events.length-1) : 0),
     [playing, play] = useState(false)
   const [limit, setLimit] = useState(events.length)
   const [hot, highlight] = useState(-1)
