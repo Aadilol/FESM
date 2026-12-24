@@ -79,7 +79,8 @@ const guides: Record<string, string[]> = {
   Emerging: [
     'News tracks new publishers over three hours. Conversations track posts over two.',
     'Orange marks strong growth with wider coverage.',
-    'Choose a row to inspect the evidence.',
+    'The bars show each signal’s activity over 24 hours. The rightmost bar is the latest window.',
+    'Choose a row to inspect the evidence.'
   ],
   Compare: [
     'Choose two groups of feeds.',

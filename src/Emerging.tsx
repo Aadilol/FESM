@@ -26,6 +26,11 @@ type Item =
 
 const types = ['All', 'News', 'Conversations'] as const
 const strengths = ['All strengths', 'Strong signals', 'Gaining traction'] as const
+const strengthGroups = [
+  {label:'Strong signals', strong:true},
+  {label:'Gaining traction', strong:false},
+] as const
+const pageSize = 6
 const country = (code: string) => countries.find(place => place.code === code)?.name ?? code
 const quantity = (value: number, noun: string) => value + ' ' + noun + (value === 1 ? '' : 's')
 
@@ -34,7 +39,7 @@ export function Emerging({data, frames, signals, news, live, brief, explore, tra
   const [strength, setStrength] = useState<typeof strengths[number]>('All strengths')
   const [multi, setMulti] = useState(false)
   const [key, select] = useState('')
-  const [limit, setLimit] = useState(12)
+  const [limits, setLimits] = useState({strong:pageSize, rising:pageSize})
   const detail = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const openStory = useContext(EvolutionContext)
@@ -74,59 +79,74 @@ export function Emerging({data, frames, signals, news, live, brief, explore, tra
       <div className="emerging-toolbar">
         <div role="group" aria-label="Signal type">
           {types.map(type => <Chip key={type} aria-pressed={kind === type}
-            onClick={() => { setKind(type); select(''); setLimit(12) }}>
+            onClick={() => { setKind(type); select(''); setLimits({strong:pageSize, rising:pageSize}) }}>
             {type} {type === 'All' ? items.length : type === 'News' ? news.length : signals.length}
           </Chip>)}
         </div>
-        <div role="group" aria-label="Signal strength" className="emerging-strengths">
-          {strengths.map((label, index) => <Chip key={label} aria-pressed={strength === label}
-            onClick={() => { setStrength(label); select(''); setLimit(12) }}>
-            {label} {strengthCounts[index]}
-          </Chip>)}
-        </div>
-        {kind !== 'News' && <Disclosure title="More filters">
-          <label>
+        <Disclosure title={'More filters' + (strength !== 'All strengths' || (multi && kind !== 'News') ? ' · Active' : '')}>
+          <div role="group" aria-label="Signal strength" className="emerging-strengths">
+            {strengths.map((label, index) => <Chip key={label} aria-pressed={strength === label}
+              onClick={() => { setStrength(label); select(''); setLimits({strong:pageSize, rising:pageSize}) }}>
+              {label} {strengthCounts[index]}
+            </Chip>)}
+          </div>
+          {kind !== 'News' && <label>
             <input type="checkbox" checked={multi} onChange={event => { setMulti(event.target.checked); select('') }}/>
             Conversations on multiple feeds only
-          </label>
-        </Disclosure>}
+          </label>}
+        </Disclosure>
       </div>
 
       <div className="emerging-columns">
-        <div className="emerging-list">
-          {visible.length ? <ul aria-label="Signals">
-            {visible.slice(0, limit).map(item => <li key={item.key}>
-              <button aria-pressed={opened === item} onClick={event => {
-                trigger.current = event.currentTarget
-                select(item.key)
-                requestAnimationFrame(() => detail.current?.focus({preventScroll:false}))
-              }}>
-                <span className="emerging-meta" data-strong={item.signal.strong}>
-                  {item.kind === 'News' ? country(item.signal.report.code) + ' · News' : 'Conversation'}
-                  {' · '}{item.signal.strong ? 'Strong signal' : 'Gaining traction'}
-                </span>
-                <strong>{item.signal.title}</strong>
-                <span className="emerging-meta">
-                  {item.kind === 'News' ? quantity(item.signal.recent, 'new publisher') + ' in 3h'
-                    : quantity(item.signal.recent, 'post') + ' in 2h'}
-                </span>
-              </button>
-            </li>)}
-          </ul> : <p className="emerging-empty">{items.length ? 'No signals match these filters.'
-            : data.asOf ? 'No qualifying signals at this time. Try a different point in the Time Machine.'
+        <div className="emerging-list" data-grouped={strength === 'All strengths' && items.length > 0}>
+          {items.length > 0 && strengthGroups.filter(section => strength === 'All strengths' || section.label === strength)
+            .map(({label, strong}) => {
+              const bucket = strong ? 'strong' : 'rising'
+              const entries = visible.filter(item => item.signal.strong === strong)
+              return <section className="signal-section" key={label} data-strong={strong} aria-label={label}>
+                <h2>{label}<span>{entries.length}</span></h2>
+                {entries.length ? <ul aria-label={label}>
+                  {entries.slice(0, limits[bucket]).map(item => <li key={item.key}>
+                    <button aria-pressed={opened === item} onClick={event => {
+                      trigger.current = event.currentTarget
+                      select(item.key)
+                      requestAnimationFrame(() => detail.current?.focus({preventScroll:false}))
+                    }}>
+                      <span className="signal-copy">
+                        <span className="emerging-meta">{item.kind === 'News'
+                          ? country(item.signal.report.code) + ' · News' : 'Conversation'}</span>
+                        <strong>{item.signal.title}</strong>
+                        <span className="emerging-meta">{item.kind === 'News'
+                          ? quantity(item.signal.recent,'new publisher') + ' in 3h'
+                          : quantity(item.signal.recent,'post') + ' in 2h'}</span>
+                      </span>
+                      <Activity bins={item.signal.bins}/>
+                    </button>
+                  </li>)}
+                </ul> : <p className="emerging-empty">{strong ? 'No strong signals in this view.' : 'No signals gaining traction in this view.'}</p>}
+                {limits[bucket] < entries.length && <Button level="tertiary"
+                  onClick={() => setLimits(current => ({...current,[bucket]:current[bucket]+pageSize}))}>
+                  Show more {label.toLowerCase()}
+                </Button>}
+              </section>
+            })}
+          {!items.length && <p className="emerging-empty">{data.asOf
+            ? 'No qualifying signals at this time. Try a different point in the Time Machine.'
             : 'No snapshot is available at this time.'}</p>}
-          {limit < visible.length && <Button level="tertiary" onClick={() => setLimit(limit + 12)}>Show more signals</Button>}
         </div>
 
         {opened ? <article className="emerging-detail" tabIndex={-1} ref={detail} aria-label="Signal details">
           <Button className="emerging-back" level="tertiary" onClick={returnToList}>Close details</Button>
+          <p className="emerging-category" data-strong={opened.signal.strong}>
+            {opened.signal.strong ? 'Strong signal' : 'Gaining traction'} · {opened.kind === 'News' ? 'News' : 'Conversation'}
+          </p>
           <h2>{opened.signal.title}</h2>
           <p>{activeNews
             ? quantity(activeNews.recent, 'publisher') + ' joined coverage in the last three hours, compared with ' + activeNews.previous + ' in the previous three.'
             : conversation && quantity(conversation.recent, 'post') + ' in the last two hours, compared with ' +
               conversation.previous + ' in the previous two. ' + quantity(conversation.publishers, 'publisher') +
               ' across ' + quantity(conversation.feeds, 'feed') + '.'}</p>
-          {activeNews && <Button level="primary" onClick={() => openStory(activeNews.report, data.asOf, {story:activeNews.story})}>
+          {activeNews && <Button level="primary" onClick={event => openStory(activeNews.report, data.asOf, {story:activeNews.story, opener:event.currentTarget})}>
             Story details
           </Button>}
           {conversation && <div className="emerging-actions">
@@ -167,4 +187,12 @@ export function Emerging({data, frames, signals, news, live, brief, explore, tra
       </div>
     </div>
   </section>
+}
+
+function Activity({bins}:{bins:number[]}) {
+  const peak = Math.max(1,...bins)
+  return <span className="emerging-activity" aria-hidden="true">
+    {bins.map((value,index) => <i key={index} data-latest={index === bins.length-1}
+      style={{height:value ? Math.max(8,100*value/peak) + '%' : '1px'}}/>)}
+  </span>
 }
