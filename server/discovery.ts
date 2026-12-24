@@ -256,7 +256,7 @@ export function discover(
     c.members.forEach((i) => taken.add(i))
     names.add(c.label.toLowerCase())
     keys.add(key)
-    if (found.length >= 24) break
+    if (found.length >= 48) break
   }
   return found
 }

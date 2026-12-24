@@ -107,6 +107,7 @@ export interface Discovery {
 }
 
 export interface Conversation {
+  relatedEvents?: string[]
   // Older semantic matches outside the displayed, capped group, in two-hour buckets.
   background?: number[]
   key: string
