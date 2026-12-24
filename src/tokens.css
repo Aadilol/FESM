@@ -25,7 +25,10 @@ main {
   --on-pale: #0c1822;
   --on-deep: #fff;
   --tag: 500 var(--label)/1.25 var(--mono);
+  --hover-time: 100ms ease-out;
   --ui: 140ms ease-out;
+  --panel-time: 200ms cubic-bezier(.2, .7, .2, 1);
+  --page-time: 240ms cubic-bezier(.4, 0, .6, 1);
   --active: var(--ink);
   --on-active: var(--paper);
   --edge: 1px solid var(--ink);
@@ -34,6 +37,16 @@ main {
   --body: 15px;
   --headline: 22px;
   --display: 40px;
+  --story-title: 600 18px/1.28 var(--sans);
+  --row-title: 600 var(--body)/1.3 var(--sans);
+  --reading: 400 var(--body)/1.5 var(--sans);
+  --support: 400 var(--compact)/1.45 var(--sans);
+  --page-title: 600 var(--display)/1.12 var(--sans);
+  --tight: -.02em;
+  --rule: 1px solid var(--line);
+  --page-width: 1160px;
+  --page-gutter: var(--three);
+  --inset: var(--three);
   --two: calc(2 * var(--cell));
   --three: calc(3 * var(--cell));
   --four: calc(4 * var(--cell));
@@ -55,6 +68,15 @@ main[data-dark='true'] {
   :root,
   main {
     --cell: 6px;
+    --page-gutter: var(--two);
+    --inset: var(--two);
     --bar: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  :root, main {
+    --page-title: 600 clamp(22px, 5vw, 32px)/1.16 var(--sans);
+    --story-title: 600 16px/1.32 var(--sans);
   }
 }

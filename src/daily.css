@@ -16,14 +16,14 @@
   padding: var(--three);
   min-width: 0;
 }
-.daily-head { justify-content: space-between; border-bottom: var(--edge); }
+.daily-head { justify-content: space-between; border-bottom: var(--rule); }
 .daily h1, .daily h2, .daily h3, .daily p, .daily-empty h1 {
   margin: 0;
   font: 600 22px/1.18 var(--sans);
   letter-spacing: -.02em;
   text-transform: none;
 }
-main .daily h1 { font-size: 40px; margin: 0; }
+main :is(.daily, .daily-empty) h1 { font: var(--page-title); letter-spacing: var(--tight); margin: 0; }
 .daily .daily-tag, .daily-options select {
   font: 500 12px/1.4 var(--mono);
   letter-spacing: .05em;
@@ -63,7 +63,7 @@ main .daily-hero h2 { font-size:clamp(24px,2.6vw,36px); line-height:1.1; }
 .daily .daily-hero .media { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; margin-top:var(--two); }
 .daily article .daily-controls { margin-top:var(--cell); }
 .daily .daily-controls .action.evolution-open { margin:0; }
-.daily > section { border-top:var(--edge); }
+.daily > section { border-top:var(--rule); }
 .daily > section > .daily-controls { margin-top:var(--two); }
 .daily-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); column-gap:var(--three); }
 .daily-story {
@@ -71,13 +71,12 @@ main .daily-hero h2 { font-size:clamp(24px,2.6vw,36px); line-height:1.1; }
   margin-top:var(--two);
   border-top:1px solid var(--line);
 }
-.daily-story h3 { font:600 18px/1.25 var(--sans); letter-spacing:-.02em; text-align:left; }
+.daily-story h3 { font:var(--story-title); letter-spacing:var(--tight); text-align:left; }
 .daily-side > p { margin-bottom:var(--two); }
 .daily .daily-alert { padding:0 var(--three); }
 @media (max-width: 860px) {
   .daily-front { grid-template-columns:1fr; }
-  .daily-side { border-left:0; border-top:var(--edge); }
-  main .daily h1 { font-size:32px; }
+  .daily-side { border-left:0; border-top:var(--rule); }
   .daily-head, .daily-front > *, .daily > section { padding:var(--two); }
   .daily-options { gap: 0 var(--two); }
 }

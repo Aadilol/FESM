@@ -182,7 +182,7 @@ main .news-country {
 main .news-country strong {
   display: block;
   text-transform: none;
-  font: 600 15px/1.3 var(--sans);
+  font: var(--row-title);
   letter-spacing: -0.015em;
   margin-top: var(--cell);
 }
@@ -190,7 +190,7 @@ main .news-country.over {
   color: var(--blue-1);
 }
 main :is(.press-deck.reading, .news-panel) small {
-  font: 500 12px/1.3 var(--mono);
+  font: var(--tag);
   text-transform: uppercase;
   color: var(--ink-2);
   letter-spacing: 0.04em;
@@ -311,7 +311,8 @@ main .press-copy small {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font: 600 15px/17px var(--sans);
+  font: var(--row-title);
+  line-height: 1.2;
   text-transform: none;
   letter-spacing: -0.015em;
   margin: 2px 0;
@@ -324,12 +325,12 @@ main .press-card.feature {
   justify-content: center;
 }
 .feature .press-copy {
-  padding: 8px;
+  padding: var(--cell);
 }
 .feature .press-copy strong {
-  font-size: 18px;
-  line-height: 20px;
-  letter-spacing: -0.02em;
+  font: var(--story-title);
+  line-height: 1.15;
+  letter-spacing: var(--tight);
 }
 .feature .media {
   width: 100%;

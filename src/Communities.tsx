@@ -62,7 +62,7 @@ export function Communities({ data, trace, onSampleCount }: { data: Snapshot; tr
         One or both communities have fewer than 30 posts. Read their percentages alongside the counts.
       </p>}
       {highlight && <p className="com-guide com-highlight">
-        <strong>{highlight.topic.name}</strong> accounts for {pct(highlight.shares[lead])} of posts from {pair[lead]}
+        <strong>{highlight.topic.name}</strong> accounts for {pct(highlight.shares[lead])} of posts from {pair[lead]}{' '}
         and {pct(highlight.shares[1 - lead])} of posts from {pair[1 - lead]}.
       </p>}
       <div className="com-body">
