@@ -1,3 +1,4 @@
+import { preference, remember } from './preferences.ts'
 import { Settings } from './Settings.tsx'
 import { isEditing, useModalFocus } from './accessibility.ts'
 import { SearchPalette } from './SearchPalette.tsx'
@@ -69,7 +70,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export default function Atlas() {
   const [size, resize] = useState(viewSize),
     [w, h] = size
-  const [dark, setDark] = useState(() => localStorage.getItem('fesm-paper') === 'dark'),
+  const [dark, setDark] = useState(() => preference('fesm-paper') === 'dark'),
     [settings, setSettings] = useState(false),
     [healthOpen, showHealth] = useState(false),
     [fromSettings, setFromSettings] = useState(false),
@@ -80,7 +81,7 @@ export default function Atlas() {
   const [localOnly, setLocalOnly] = useState(false)
   const [section, setSection] = useState('All news')
   const [earthMode, setEarth] = useState(() => {
-    const savedMode = localStorage.getItem('fesm-globe-mode')
+    const savedMode = preference('fesm-globe-mode')
     return savedMode ? savedMode === 'geographic' : !offline
   })
   const zoomMenu = useRef<HTMLDivElement>(null)
@@ -114,7 +115,7 @@ export default function Atlas() {
     [live, setLive] = useState(true),
     [tick, step] = useState(0),
     [paused, pause] = useState(reduced.matches),
-    [paths, showPaths] = useState(() => localStorage.getItem('fesm-spread-particles') !== 'off')
+    [paths, showPaths] = useState(() => preference('fesm-spread-particles') !== 'off')
   const [zoom, setZoom] = useState(1),
     [[yaw, pitch], camera] = useState([0, 0]),
     [bad, block] = useState<string[]>([]),
@@ -135,7 +136,7 @@ export default function Atlas() {
     changeTab('Briefing')
   }
   const [intro, showIntro] = useState(() =>
-    !incoming && !editionLink && !location.hash && !localStorage.getItem('murmur-tour'),
+    !incoming && !editionLink && !location.hash && !preference('murmur-tour'),
   )
   const introButton = useRef<HTMLButtonElement>(null)
   const { feedback, toggleFeedback, snapSound } = useFeedback()
@@ -145,7 +146,7 @@ export default function Atlas() {
   useModalFocus(settingsPanel, settings, '.settings-close')
   function finish() {
     showIntro(false)
-    localStorage.setItem('murmur-tour', '1')
+    remember('murmur-tour', '1')
   }
   const [picker, setPicker] = useState(false)
   const [trace, setTrace] = useState<Session>()
@@ -1075,7 +1076,7 @@ export default function Atlas() {
               key={label}
               aria-pressed={geographic === earthSelected}
               onClick={() => {
-                localStorage.setItem('fesm-globe-mode', earthSelected ? 'geographic' : 'semantic')
+                remember('fesm-globe-mode', earthSelected ? 'geographic' : 'semantic')
                 if (geographic === earthSelected) return
                 snapSound(mobile)
                 pick(-1)
@@ -1554,11 +1555,11 @@ export default function Atlas() {
           {healthOpen ? <SourceHealth data={pulse.data} error={pulse.error} refresh={pulse.refresh}/> :
             <Settings dark={dark} setDark={value => {
               setDark(value)
-              localStorage.setItem('fesm-paper', value ? 'dark' : 'light')
+              remember('fesm-paper', value ? 'dark' : 'light')
             }}
               paused={paused} setPaused={pause} particles={paths} setParticles={value => {
                 showPaths(value)
-                localStorage.setItem('fesm-spread-particles', value ? 'on' : 'off')
+                remember('fesm-spread-particles', value ? 'on' : 'off')
               }}
               feedback={feedback} toggleFeedback={toggleFeedback}
               openHealth={() => {
