@@ -5,7 +5,6 @@ import { SearchPalette } from './SearchPalette.tsx'
 import type { SearchResult } from './search.ts'
 import { useNavigation } from './navigation.ts'
 import { shareId, sharedView } from './share.ts'
-import { ShareContext } from './Share.tsx'
 import { analyze } from './brief.ts'
 import { useFeedback } from './feedback.ts'
 import { SourceHealth } from './SourceHealth.tsx'
@@ -497,7 +496,7 @@ export default function Atlas() {
     folded, viewHidden, collapsed, expanded }
   const navigationKey = JSON.stringify([tab, tab === 'Globe' && [earthMode, selected, target?.key, country,
     city?.name, area?.name, section, flat, headline], tab === 'Topics' && lens, tab === 'Briefing' && briefKey])
-  const canGoBack = useNavigation(navigationKey, navigation, state => {
+  useNavigation(navigationKey, navigation, state => {
     setTab(state.tab)
     setEarth(state.earthMode)
     select(state.selected)
@@ -865,7 +864,6 @@ export default function Atlas() {
   })
 
   return (
-    <ShareContext.Provider value={{ depth: m.hours, hours: reportHours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
     <EvolutionContext.Provider value={(report, cutoff, options) => {
       m.pause()
       const at = cutoff ?? asOf
@@ -1082,10 +1080,9 @@ export default function Atlas() {
         </div>
       </header>
       <div className="bar-title">
-        {canGoBack && <button className="view-back" aria-label="Back to previous view" onClick={() => history.back()}>← <span>Back</span></button>}
-        {live && !trace && !offline && !pulse.error && (tab === 'Globe' || (tab === 'Briefing' && briefKey !== undefined)) &&
+        {live && !trace && !offline && !pulse.error && tab === 'Globe' &&
           <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={focusReport}/>}
-        <Help view={geographic ? 'News' : tab === 'Topics' && lens === 'Compare' ? 'Compare' : tab} />
+        <Help view={tab === 'Briefing' && briefKey !== undefined ? 'Conversations' : geographic ? 'News' : tab === 'Topics' && lens === 'Compare' ? 'Compare' : tab} />
       </div>
       {awaitingPulse && !pulse.error && (
         <div className="tip" role="status">
@@ -1134,6 +1131,11 @@ export default function Atlas() {
             </Tab>
             )
           })}
+          {!geographic && <Button className="explore-conversations" onClick={() => {
+            setPicker(true)
+            filter('')
+            setSearch(true)
+          }}>Explore conversations</Button>}
         </div>
       )}
       {earth && (
@@ -1202,6 +1204,7 @@ export default function Atlas() {
               <Tab aria-pressed={!flat} onClick={()=>{preview(-1);setFlat(false)}}>Globe</Tab>
               <Tab aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</Tab>
             </div>
+            <div className="zoom-controls" role="group" aria-label="Zoom">
             <button aria-label="Zoom out" onClick={() => scale(1 / 1.5)}>
               −
             </button>
@@ -1216,7 +1219,7 @@ export default function Atlas() {
               }}>
               {Math.round(zoom * 100)}%
             </button>
-            <button aria-label="Zoom in" onClick={() => scale(1.5)}>+</button>
+            <button aria-label="Zoom in" onClick={() => scale(1.5)}>+</button></div>
             <div id="map-zoom-presets" className="zoom-presets" ref={zoomMenu} popover="auto"
               role="group" aria-label="Zoom presets">
               {(['World', 'Region', 'Country'] as const).map((name, i) => (
@@ -1458,9 +1461,7 @@ export default function Atlas() {
           >
             {cards.map((entry, i) => {
               const { x, y, id } = stops[i]
-              const match =
-                group ??
-                discovery.groups.find((g) => g.stories.some((p) => p.url === entry.post.url))
+              const match = discovery.groups.find((g) => g.stories.some((p) => p.url === entry.post.url))
               return (
                 <div
                   className={'slot' + (hover === id ? ' lit' : '')}
@@ -1472,14 +1473,7 @@ export default function Atlas() {
                   onMouseLeave={() => preview(-1)}
                 >
                   <Card
-                    trace={() => {
-                      if (match) openTrace(match)
-                      else {
-                        setPicker(true)
-                        filter('')
-                        setSearch(true)
-                      }
-                    }}
+                    trace={match ? () => openTrace(match) : undefined}
                     key={entry.post.url}
                     entry={entry}
                     now={asOf}
@@ -1511,9 +1505,6 @@ export default function Atlas() {
       {tab === 'Briefing' && (
         <Briefing
           editionProps={{live, sharedFeature, onFeatureHandled: () => setSharedFeature(null), news:pulse.data.news, focusReport, onStoryCount:setEditionCount,
-            recentUpdates: live && !trace && !offline && !pulse.error
-              ? <VisitPanel inline visit={visit} explore={g => pick(g.anchor, g)} openStory={focusReport}/>
-              : undefined,
           }}
           onSelect={setBriefKey}
           compare={() => { changeTab('Topics'); setLens('Compare') }}
@@ -1632,10 +1623,6 @@ export default function Atlas() {
         onOpen={openSearchResult} onTrace={openTrace} />}
       {evolution && <EvolutionPanel onResumed={visit.openedEvent} key={evolution.report.url + evolution.at} {...evolution}
         inferred={eventMatch?.inferred}
-        trace={relatedConversation && relatedSnapshot ? () => setTrace({
-          snapshot:relatedSnapshot, frames:m.frames.filter(frame => frame.asOf <= evolution.at),
-          initial:relatedConversation, topic:-1, replay:!live || relatedSnapshot !== data
-        }) : undefined}
         narrative={relatedConversation && <Narrative
           posts={relatedConversation.stories.filter(post => post.published <= evolution.at)} asOf={evolution.at}/>}
         close={() => showEvolution(undefined)}
@@ -1653,6 +1640,5 @@ export default function Atlas() {
         }}/>}
     </main>
     </EvolutionContext.Provider>
-    </ShareContext.Provider>
   )
 }

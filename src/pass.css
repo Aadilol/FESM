@@ -1755,3 +1755,64 @@ main .time-machine .time-options { width: auto; white-space: nowrap; padding-inl
 @media (max-width: 360px) {
   main footer.time-machine .axis span:nth-child(2) { display: none; }
 }
+
+main .earth-scale { background: transparent; border: none; gap: var(--two); }
+main .earth-scale :is(.projection, .zoom-controls) {
+  display: flex;
+  margin: 0;
+  background: var(--paper);
+  border: var(--edge);
+}
+main .map-mode .explore-conversations {
+  position: absolute;
+  top: calc(100% + var(--cell));
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  background: var(--paper);
+}
+main .daily-options .edition-options[open] {
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+}
+main .daily-options .edition-options-body { padding: 0; }
+main .daily-options .edition-options-body select { min-width: 0; width: min(200px, 44vw); }
+main .daily-head { min-height: 96px; }
+main .briefing { overflow-anchor: none; }
+@media (min-width:901px) {
+  main .brief-list { max-height: max(320px, calc(100dvh - var(--bar) - 240px)); overflow-y:auto; }
+}
+@media (max-width:1100px) {
+  main .edition-options[open] > summary span { display: none; }
+  main .edition-options[open] > summary::after { content: 'Edition'; }
+}
+@media (max-width: 900px) {
+  main .daily-head { display: grid; grid-template-columns: 1fr; min-height: 120px; }
+  main .daily-head h1 { font-size: clamp(22px, 5vw, 32px); }
+  main .daily-options { justify-content: space-between; }
+  main .daily-options .edition-options[open] { max-width: 100%; }
+}
+@media (max-width: 630px) {
+  main .daily-head { min-height: 138px; }
+  main .daily-options { align-items: start; flex-direction: column; gap: 0; }
+  main .daily-options > span { display: flex; align-items: center; min-height: 40px; }
+  main .edition-options > summary span { font-size: 13px; }
+  main .daily-options .edition-options-body select { width: min(200px, 52vw); }
+
+}
+@media (prefers-reduced-motion: no-preference) {
+  .briefing .edition { view-transition-name: briefing-page; }
+  ::view-transition-group(briefing-page) { overflow: clip; animation: none; }
+  ::view-transition-image-pair(briefing-page) { isolation: isolate; }
+  ::view-transition-old(briefing-page), ::view-transition-new(briefing-page) {
+    animation: brief-slide 240ms ease-in-out both;
+    mix-blend-mode: normal;
+    object-position: top;
+  }
+  ::view-transition-old(briefing-page) { --slide: -100%; animation-direction: reverse; }
+  ::view-transition-new(briefing-page) { --slide: 100%; }
+  html[data-brief-direction=previous]::view-transition-old(briefing-page) { --slide: 100%; }
+  html[data-brief-direction=previous]::view-transition-new(briefing-page) { --slide: -100%; }
+  @keyframes brief-slide { from { transform: translateX(var(--slide)); } to { transform: translateX(0); } }
+}

@@ -47,6 +47,12 @@ export function Tooltip({ children }: { children: ReactNode }) {
   )
 }
 const guides: Record<string, string[]> = {
+  Conversations: [
+    'Up to ten conversations are ranked by activity and diversity across feeds.',
+    'Each needs at least two distinct posts in the past 24 hours.',
+    'Recent activity compares the last six hours with the six hours before them.',
+    'Trace Origin shows when each feed first covered the conversation.',
+  ],
   Briefing: [
     'Editions rank news by significance and include regional picks.',
     'Quick reads allow about 30 seconds per story. Extended adds more coverage.',

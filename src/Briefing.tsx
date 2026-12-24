@@ -1,7 +1,7 @@
-import { Share } from './Share.tsx'
-import { Popover, Button, Link } from './UI.tsx'
+import { flushSync } from 'react-dom'
+import { Button, Link } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { digest } from './brief.ts'
 import type { Conversation, Snapshot, Story } from './topics.ts'
 import { Media } from './Card.tsx'
@@ -30,7 +30,19 @@ export function Briefing({
   editionProps,
 }: Props & { compare: () => void; editionProps: EditionProps; onSelect: (key: string | undefined) => void }) {
   const daily = initial === undefined
-  const briefs = useMemo(() => daily ? [] : digest(data, initial), [daily, data, initial])
+  const [requested] = useState(initial)
+  const briefs = useMemo(() => daily ? [] : digest(data, requested), [daily, data, requested])
+  const panel = useRef<HTMLElement>(null)
+  function switchPage() {
+    const update = () => {
+      flushSync(() => onSelect(daily ? '' : undefined))
+      panel.current?.scrollTo(0,0)
+      panel.current?.focus({preventScroll:true})
+    }
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return update()
+    document.documentElement.dataset.briefDirection = daily ? 'next' : 'previous'
+    document.startViewTransition(update)
+  }
   const current = briefs.find((b) => b.group.key === initial) ?? briefs[0]
   const other = data.clusters
     .flatMap((c) => c.stories)
@@ -50,23 +62,21 @@ export function Briefing({
     .map((section) => other.find((s) => section.includes(s.source)))
     .filter((s) => !!s)
   return (
-    <section id="view-content" tabIndex={-1} className="emerging briefing" aria-label="Daily briefing">
+    <section ref={panel} id="view-content" tabIndex={-1} className="emerging briefing" aria-label={daily ? 'Daily briefing' : 'Internet conversations'}>
       <div className="edition">
-        {daily ? <DailyEdition {...editionProps} at={data.asOf} onConversations={() => onSelect('')}/> : <>
-        <div className="briefing-return"><Button level="tertiary" onClick={() => onSelect(undefined)}>← Daily briefing</Button></div>
-        <div className="dateline">
-          <h1>Internet conversations</h1>
-          <span>{data.asOf ? stamp.format(data.asOf) + ' · Past 24h' : 'Waiting for posts'}</span>
-          <span>
-            {data.discovery.scanned.toLocaleString() + ' posts sampled'}
-            <Popover>
-              {'Discovery samples up to 3,000 posts across communities and feeds. See Source health for the mix. The timeline shows the 24-hour sample at the selected time. Recent activity compares two six-hour windows within the daily total.'}
-            </Popover>
-          </span>
+        <div hidden={!daily}>
+          <DailyEdition {...editionProps} at={data.asOf} onConversations={switchPage}/>
         </div>
-        <p className="intro">
-          Explore the conversations drawing attention across feeds.
-        </p>
+        {!daily && <>
+        <div className="daily">
+          <div className="daily-head">
+            <h1>Internet conversations</h1>
+            <div className="daily-options">
+              <span>{data.discovery.scanned.toLocaleString()} posts sampled</span>
+              <Button level="tertiary" onClick={switchPage}>← Daily briefing</Button>
+            </div>
+          </div>
+        </div>
         {current ? (
           <div className="columns">
             <div className="brief-list">
@@ -212,7 +222,6 @@ function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof dige
         </p>
       </div>
       <div className="brief-actions">
-        <Share brief={group.key} title={group.name} />
         <Button onClick={() => trace(group)}>Trace origin →</Button>
         <Button onClick={() => explore(group)}>On globe →</Button>
       </div>

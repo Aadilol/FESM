@@ -3,9 +3,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { composeEdition, editionName, editionSlot, readingList, type Edition, type Feature } from './edition.ts'
 import { countries } from './geography.ts'
 import type { NewsReport } from './news.ts'
-import type { ReactNode } from 'react'
 import { Button, Chip, Link } from './UI.tsx'
-import { Share } from './Share.tsx'
 import { offline } from './pulse.ts'
 import { stamp } from './TimeMachine.tsx'
 import { EvolutionButton, EvolutionContext } from './EvolutionPanel.tsx'
@@ -17,7 +15,6 @@ export type EditionProps = {
   onFeatureHandled: () => void
   live:boolean
   news?: NewsReport[]
-  recentUpdates?: ReactNode
   onStoryCount?: (count: number | undefined) => void
   focusReport:(code:string,url:string)=>void
 }
@@ -53,7 +50,7 @@ function FeatureStory({item,at,hero,region,open,saved}: {
   </article>
 }
 
-export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,recentUpdates,focusReport,onStoryCount,onConversations}:EditionProps & {at:number; onConversations: () => void}) {
+export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,focusReport,onStoryCount,onConversations}:EditionProps & {at:number; onConversations: () => void}) {
   const [requested, choose] = useState(initial)
   const [extended, extend] = useState(params.get('length')==='extended')
   const [bundle, setBundle] = useState<Bundle>()
@@ -134,15 +131,14 @@ export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,recent
       <h1>Daily briefing</h1>
       <div className="daily-options">
         {saved ? <details className="edition-options" key={edition.at}>
-          <summary aria-label={issue(edition.at) + ', edition options'}>{issue(edition.at)}</summary>
+          <summary aria-label={issue(edition.at) + ', edition options'}><span>{issue(edition.at)}</span></summary>
           <div className="edition-options-body">
-            <label htmlFor="daily-archive">Browse editions</label>
-            <select id="daily-archive" value={requested} onChange={event => change(Number(event.target.value))}>
+            <label className="sr-only" htmlFor="daily-archive">Browse editions</label>
+            <select title={`Published ${stamp.format(edition.at)} · Past 24h · ${plural(items.length, "story")} · About ${minutes} min`} id="daily-archive" value={requested} onChange={event => change(Number(event.target.value))}>
               <option value={0}>Latest edition</option>
               {bundle!.dates.map(time => <option key={time} value={time}>{issue(time)}</option>)}
             </select>
-            <p>Published {stamp.format(edition.at)} · Past 24h · {plural(items.length, 'story')} · About {minutes} min</p>
-            <Share title={'FESM · ' + issue(edition.at)} edition={edition.at} extended={extended}/>
+            <p className="sr-only">Published {stamp.format(edition.at)} · Past 24h · {plural(items.length, 'story')} · About {minutes} min</p>
           </div>
         </details> : <span>{live ? 'Current sample' : 'Time Machine · ' + stamp.format(edition.at)}</span>}
         <Button level="tertiary" onClick={onConversations}>Internet conversations →</Button>
@@ -152,7 +148,6 @@ export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,recent
     <div className="daily-front">
       <div className="daily-lead">
         <FeatureStory saved={saved} item={lead} hero at={edition.at} open={canFocus ? ()=>focusReport(lead.report.code,lead.report.url) : undefined}/>
-        {isLatest && recentUpdates && <div className="daily-updates">{recentUpdates}</div>}
       </div>
       <div className="daily-side">
         {!!updates.length && <><h2>Developing stories</h2>{updates.map(story)}</>}

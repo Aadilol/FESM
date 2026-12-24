@@ -119,7 +119,7 @@ export function Emerging({data, frames, signals, news, live, brief, explore, tra
         </div>
 
         {opened ? <article className="emerging-detail" tabIndex={-1} ref={detail} aria-label="Signal details">
-          <Button className="emerging-back" level="tertiary" onClick={returnToList}>← Back to signals</Button>
+          <Button className="emerging-back" level="tertiary" onClick={returnToList}>Close details</Button>
           <h2>{opened.signal.title}</h2>
           <p>{activeNews
             ? quantity(activeNews.recent, 'publisher') + ' joined coverage in the last three hours, compared with ' + activeNews.previous + ' in the previous three.'

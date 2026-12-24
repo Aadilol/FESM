@@ -23,7 +23,6 @@ export function Timeline({m, reportHours, setReportHours, fixedWindow, count, li
   const gap = !live && (!time || m.at - time > historyGap)
   const usable = m.frames.length > 0 && !m.loading && !m.error
   const selected = m.at ? stamp.format(m.at) : ''
-  const windowLabel = reportHours === 168 ? '7d' : reportHours + 'h'
   const unit = count.value === 1 ? count.unit : count.unit === 'story' ? 'stories' : count.unit + 's'
   const countLabel = count.value === undefined || (!live && !time)
     ? (m.loading ? 'Loading history' : 'Count unavailable')
@@ -46,12 +45,10 @@ export function Timeline({m, reportHours, setReportHours, fixedWindow, count, li
         aria-expanded={expanded}>{expanded ? '−' : '+'}</button>
       <div>
         <strong>{countLabel}</strong>
-        {count.value !== undefined && (live || time) && <small> · {count.period ?? windowLabel}</small>}
         {!expanded && !live && <small className="time-compact-state">{gap ? 'Snapshot gap' : selected}</small>}
       </div>
     </div>
     {fixedWindow ? <span className="fixed-window">{fixedWindow}</span> : <div className="ranges" role="group" aria-label="Reporting timeframe">
-      <span>Reporting</span>
       {([1, 6, 24, 168] as const).map((hours, index) =>
         <Chip key={hours} aria-pressed={reportHours === hours}
           onClick={() => setReportHours(hours)}>
@@ -85,7 +82,7 @@ export function Timeline({m, reportHours, setReportHours, fixedWindow, count, li
           }}
           onChange={event => jump(m.start + Number(event.target.value))}/>
       </div>
-      <button className="time-options" aria-label="Replay options" popoverTarget={options}>Replay {m.hours === 168 ? '7d' : m.hours + 'h'}</button>
+      <button className="time-options" aria-label="Replay options" popoverTarget={options} title="History and playback options">•••</button>
       <div id={options} className="replay-options" popover="auto">
         <label>Replay depth
           <select value={m.hours} onChange={event => m.changeRange(Number(event.target.value) as typeof m.hours, live ? undefined : m.at)}>

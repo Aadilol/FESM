@@ -1,4 +1,3 @@
-import { Share } from './Share.tsx'
 import type { countryBrief } from './countryBrief.ts'
 import { publisherName, type EventStory, type NewsReport } from './news.ts'
 import { Disclosure, Link } from './UI.tsx'
@@ -55,7 +54,6 @@ export function CountryBrief({
       <small>Country briefing · {hours === 168 ? '7D' : hours + 'H'}</small>
       <p>{count(events.length, 'story')} · {count(publishers, 'publisher')}</p>
       {!!filters.length && <p>Filtered by {filters.join(', ')}</p>}
-      <Share country={events[0].lead.code} title={countries.find(c => c.code === events[0].lead.code)?.name + ' · FESM country briefing'} />
       <Disclosure title="Coverage breakdown">
       <div className="beats" aria-label="Filter events by category">
         {categories.map(([beat, n]) => (
