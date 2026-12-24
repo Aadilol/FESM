@@ -1183,6 +1183,7 @@ main .origin .origin-stack {
 main .origin .origin-log button:hover {
   background: var(--blue-4);
 }
+main .origin .origin-log button:hover :is(span, strong) { color: var(--ink); }
 main .guide strong {
   font-size: var(--headline);
 }

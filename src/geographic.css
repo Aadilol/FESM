@@ -340,7 +340,7 @@ main .press-card.feature:not(:has(.media)) {
   background: var(--blue-4);
   flex-basis: 152px;
 }
-main .press-card.feature:not(:has(.media)) small { color: var(--ink); }
+main .press-card.feature:not(:has(.media)) :is(small, strong) { color: var(--ink); }
 .feature:not(:has(.media)) strong {
   -webkit-line-clamp: 4;
   font-size: 22px;

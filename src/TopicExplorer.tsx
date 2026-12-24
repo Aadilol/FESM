@@ -37,7 +37,7 @@ export function TopicExplorer(props: Props) {
       {lens === 'Compare' ? (
         <div className="compare-scroll">
           <h1>Compare communities</h1>
-          <p>Posts by topic · Past 24h ending {stamp.format(data.asOf)}
+          <p>{data.asOf ? 'Posts by topic · Past 24h ending ' + stamp.format(data.asOf) : 'No snapshot for this time'}
             <Popover>Each group uses its own unique sampled posts. Both communities need at least 10 posts for percentages. Samples of 10 to 29 posts are labeled limited. The time range controls rewind depth.</Popover>
           </p>
           <Communities data={data} trace={trace} onSampleCount={props.onSampleCount} />
@@ -134,7 +134,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
             const tone = growthTone(item)
             const wide = w * cell >= 168 && h * cell >= 112
             return <button key={item.name} title={name(item) + ' · ' + label(item)}
-              aria-label={[name(item) + ' ' + label(item), status(item), difference(item), 'Open on globe'].join('. ')}
+              aria-description={[status(item), difference(item), 'Open on globe'].join('. ')}
               style={{left:x*cell, top:y*cell, width:(w-1)*cell, height:(h-1)*cell,
                 background:'var(--blue-' + tone + ')',
                 color:(dark ? tone === 4 : tone === 1) ? 'var(--on-deep)' : 'var(--on-pale)'}}
@@ -143,6 +143,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
               onClick={() => open(item)}>
               <strong style={{fontSize:wide ? 'var(--headline)' : 'var(--body)'}}>{name(item)}</strong>
               <span>{wide ? label(item) : item.count.toLocaleString()}</span>
+              {!wide && <span className="sr-only">{unit}{item.count === 1 ? '' : 's'}</span>}
               {tone === 1 && <i aria-hidden>▲</i>}
             </button>
           })}

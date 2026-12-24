@@ -54,7 +54,7 @@ export function Communities({ data, trace, onSampleCount }: { data: Snapshot; tr
           </div>
         ))}
       </div>
-      {!data.coverage && <p className="com-guide">This archived comparison uses saved posts.</p>}
+      {!!data.asOf && !data.coverage && <p className="com-guide">This archived comparison uses saved posts.</p>}
       {sample === 'counts' && <p className="com-guide">
         Showing post counts. Each community needs at least 10 posts before shares are displayed.
       </p>}
