@@ -46,6 +46,22 @@ async function run(browser) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
   }
+  assert.equal(await page.locator('html[data-motion]').count(), 0)
+  await page.emulateMedia({reducedMotion: 'no-preference'})
+  const activeView = name => page.waitForFunction(view =>
+    document.querySelector('nav [aria-current]')?.textContent === view &&
+    !document.documentElement.dataset.motion, name)
+  await button('Briefing').click()
+  await activeView('Briefing')
+  await button('Internet conversations →').click()
+  await page.locator('.brief-list').waitFor()
+  await activeView('Briefing')
+  await button('← Daily briefing').click()
+  await page.locator('.daily-head:visible').waitFor()
+  await activeView('Briefing')
+  for (const key of ['1','3','2','4']) await press(key)
+  await activeView('Emerging')
+  await page.emulateMedia({reducedMotion: 'reduce'})
   await page.locator('.emerging-list li button').first().click()
   await page.locator('.emerging-detail').waitFor()
   await press('Escape')
@@ -84,7 +100,7 @@ async function run(browser) {
     await dialog.locator('section[aria-label="Timeline"]').waitFor()
   }
   assert.deepEqual(failures, [])
-  console.log('Storage denial, outage recovery, 20 viewport/view checks, Escape and conversation order and story details passed')
+  console.log('Storage denial, outage recovery, 20 viewport/view checks, transitions, Escape, conversation order and story details passed')
 }
 
 chromium.launch({channel:'chrome'}).then(async browser => {
