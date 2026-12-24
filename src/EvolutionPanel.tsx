@@ -6,9 +6,8 @@ import { Button, Link } from './UI.tsx'
 import { stamp } from './TimeMachine.tsx'
 import { offline } from './pulse.ts'
 import { StoryCoverage } from './StoryCoverage.tsx'
-import { Share } from './Share.tsx'
 import { Media } from './Card.tsx'
-import { EventSpread, IntelligenceTabs, views, type IntelligenceView } from './Intelligence.tsx'
+import { IntelligenceTabs, views, type IntelligenceView } from './Intelligence.tsx'
 import { Narrative } from './Narrative.tsx'
 import './evolution.css'
 
@@ -34,7 +33,6 @@ export function EvolutionButton({report, before, at, edition}: {report:NewsRepor
 type Props = StoryOptions & {
   onResumed: (id:string, at:number) => void
   inferred?: boolean
-  trace?: () => void
   narrative?: React.ReactNode
   report: NewsReport
   at: number
@@ -42,14 +40,14 @@ type Props = StoryOptions & {
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report, at, inferred, onResumed, resume, edition, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
+export function EvolutionPanel({report, at, inferred, onResumed, resume, close, rewind, frameFor, story, narrative, onCountry, pinned, onPin}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<IntelligenceView>(resume ? 'Timeline' : 'Overview')
   const [broken, failImage] = useState(false)
   const [isPinned, setPinned] = useState(!!pinned)
   const tracked = !!report.eventId && !offline
   const available = views.filter(name => name === 'Overview' || name === 'Coverage' ||
-    (name === 'Perspectives' ? tracked || !!narrative : tracked || !!trace))
+    (name === 'Perspectives' && (tracked || !!narrative)) || (name === 'Timeline' && tracked))
   const image = report.image ?? story?.reports.find(item => item.image)?.image
   useEffect(() => { dialog.current?.showModal() }, [])
   function closePanel() { dialog.current?.close() }
@@ -58,7 +56,7 @@ export function EvolutionPanel({report, at, inferred, onResumed, resume, edition
     onClose={close} onClick={event => { if (event.target === dialog.current) closePanel() }}>
     <div>
       <div className="evo-header">
-        <span>Story intelligence</span>
+        <span>Story details</span>
         <Button level="tertiary" autoFocus onClick={closePanel}>Close</Button>
       </div>
       <div className="story-detail-heading">
@@ -72,8 +70,6 @@ export function EvolutionPanel({report, at, inferred, onResumed, resume, edition
         {report.context && <p>{report.context}</p>}
         <div className="story-detail-actions">
           <Link className="action primary" href={report.url}>Read original article ↗</Link>
-          {(tracked || trace) && <Button onClick={() => setView('Spread')}>Trace origin</Button>}
-          <Share edition={edition} title={report.title} country={report.code} story={report.url} />
           {onCountry && <Button level="tertiary" onClick={() => { closePanel(); onCountry() }}>Explore country →</Button>}
           {onPin && <Button level="tertiary" aria-pressed={isPinned} onClick={() => {
             onPin(!isPinned)
@@ -82,13 +78,11 @@ export function EvolutionPanel({report, at, inferred, onResumed, resume, edition
         </div>
       </section>}
       {view !== 'Overview' && <section aria-label={view}>
-        {view === 'Timeline' && <Button onClick={() => setView('Spread')}>Trace origin</Button>}
         {view === 'Coverage' && story && <StoryCoverage story={story}/>}
         {tracked && (view !== 'Coverage' || !story) && <StoryTimeline view={view} onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
           rewind={(point, time) => { closePanel(); rewind(point, time) }}/>}
-        {view === 'Perspectives' && narrative && <><h3>{inferred ? 'Possible related conversation' : 'Related conversation'}</h3>{narrative}</>}
-        {trace && <><p>{inferred ? 'Possible match based on similar headlines. These posts may describe a different event.' : 'A conversation links to coverage of this event.'}</p>
-          <Button onClick={() => { closePanel(); trace() }}>Trace conversation →</Button></>}
+        {view === 'Perspectives' && narrative && <>{inferred && <p>Similar headlines may describe a different event.</p>}<h3>{inferred ? 'Possible related conversation' : 'Related conversation'}</h3>{narrative}</>}
+
       </section>}
     </div>
   </dialog>
@@ -128,12 +122,9 @@ function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: 
   const ordered = sortLatest ? steps?.slice().reverse() : steps
   return <>
         <p className="evo-label">Through {stamp.format(at)}</p>
-        {view === 'Spread' && (failed || (steps && !last)) && report.published <= at &&
-          <p>Only the selected article is available here. Earlier coverage is unverified. <Link href={report.url}>{report.source} · {stamp.format(report.published)} ↗</Link></p>}
         {failed ? <p role="alert">Couldn’t load this event. <Button onClick={() => retry(attempt+1)}>Try again</Button></p>
           : !steps ? <p role="status" className="loading">Loading reports <b/></p>
           : !last ? <p>No matching reports remain for this time. Reopen the story on the live globe.</p>
-          : view === 'Spread' ? <EventSpread rows={rows} frameFor={frameFor} rewind={rewind}/>
           : view === 'Perspectives' ? new Set(rows.map(r => r.source)).size < 2
             ? <p>Only one source so far. Comparing perspectives requires at least two.</p>
             : <><h3>Reporting by publisher</h3><p>These patterns describe headline wording, not publisher intent.</p><Narrative posts={rows} asOf={at} expanded/></>
@@ -147,6 +138,7 @@ function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: 
           <p>{total === 1 ? 'One report so far. Check back as coverage develops.' :
             minutes > 0 ? 'The first and latest reports were published about ' + span + ' apart.' :
             'These reports were published less than a minute apart.'}</p>
+          {total > steps.length && <p>Related reports are grouped into milestones. Open a milestone to see each report.</p>}
           <div className="evo-tools">
             <strong>{count(steps.length,'milestone')}</strong>
             {steps.length > 1 && <Button level="tertiary" onClick={() => {

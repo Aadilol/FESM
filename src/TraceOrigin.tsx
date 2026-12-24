@@ -1,5 +1,4 @@
 import { useModalFocus } from './accessibility.ts'
-import { Share } from './Share.tsx'
 import { Help, Button, Disclosure } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -63,12 +62,11 @@ export function TraceOrigin({ session, close, locate }: Props) {
       <div className="origin-inner">
         <div className="origin-top">
           <strong>
-            <b /> Story intelligence
+            <b /> Trace Origin
           </strong>
           <span>
             {replay ? 'Replay' : 'As of'} · {stamp.format(snapshot.asOf)}
           </span>
-          {group && <Share title={group.name} trace={group.key} />}
           <Help view="Trace" />
           <button className="trace-close" onClick={close}>Close ×</button>
         </div>
@@ -188,26 +186,7 @@ function Trail({
           {elapsed(partial.at(-1)!.elapsed)}
         </span>
       </div>
-      <IntelligenceTabs view={view} change={value => {play(false); change(value)}}/>
-      {view === 'Overview' && <div className="intelligence-copy">
-        <h3>Earliest post in this sample</h3>
-        <a href={events[0].post.url} target="_blank" rel="noreferrer">{events[0].post.title} ↗</a>
-        <p>{events[0].post.source} · {stamp.format(events[0].post.published)}</p>
-        <Button onClick={() => {jump(0); change('Spread')}}>Trace origin</Button>
-        <Button level="tertiary" onClick={() => locate(group)}>View on globe →</Button>
-      </div>}
-      {view === 'Timeline' && <div className="intelligence-copy">
-        {events.map(e => <button className="trace-entry" key={e.index} onClick={() => { jump(e.index); change('Spread') }}>
-          <small>{stamp.format(e.post.published)} · {e.post.source}</small>
-          <strong>{e.post.title}</strong>
-        </button>)}
-      </div>}
-      {view === 'Coverage' && <div className="intelligence-copy">
-        {feeds.map(feed => <details key={feed}>
-          <summary>{feed} · {events.filter(e => e.post.source === feed).length}</summary>
-          {events.filter(e => e.post.source === feed).map(e => <p key={e.index}><a href={e.post.url} target="_blank" rel="noreferrer">{e.post.title} ↗</a></p>)}
-        </details>)}
-      </div>}
+      <IntelligenceTabs available={['Spread','Perspectives']} view={view} change={value => {play(false); change(value)}}/>
       {view === 'Perspectives' && <Narrative posts={events.map(e => e.post)} asOf={snapshot.asOf} expanded/>}
       <div hidden={view !== 'Spread'}>
       <p className="prose">Follow the first observed post on each feed and see how coverage spread.</p>
