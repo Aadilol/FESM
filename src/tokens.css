@@ -20,6 +20,11 @@ main {
   --label: 12px;
   --hit: 40px;
   --offset: 2px;
+  --press: 80ms steps(2);
+  --focus: 2px solid var(--blue-1);
+  --on-pale: #0c1822;
+  --on-deep: #fff;
+  --tag: 500 var(--label)/1.25 var(--mono);
   --ui: 140ms ease-out;
   --active: var(--ink);
   --on-active: var(--paper);

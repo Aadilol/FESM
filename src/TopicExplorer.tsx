@@ -134,14 +134,14 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
             const tone = growthTone(item)
             const wide = w * cell >= 168 && h * cell >= 112
             return <button key={item.name} title={name(item) + ' · ' + label(item)}
-              aria-label={[name(item), label(item), status(item), difference(item), 'Open on globe'].join('. ')}
+              aria-label={[name(item) + ' ' + label(item), status(item), difference(item), 'Open on globe'].join('. ')}
               style={{left:x*cell, top:y*cell, width:(w-1)*cell, height:(h-1)*cell,
                 background:'var(--blue-' + tone + ')',
-                color:(dark ? tone === 4 : tone === 1) ? '#fff' : '#0C1822'}}
+                color:(dark ? tone === 4 : tone === 1) ? 'var(--on-deep)' : 'var(--on-pale)'}}
               onFocus={() => preview(item.name)} onBlur={() => preview('')}
               onMouseEnter={() => preview(item.name)} onMouseLeave={() => preview('')}
               onClick={() => open(item)}>
-              <strong style={{fontSize:wide ? 22 : 14}}>{name(item)}</strong>
+              <strong style={{fontSize:wide ? 'var(--headline)' : 'var(--body)'}}>{name(item)}</strong>
               <span>{wide ? label(item) : item.count.toLocaleString()}</span>
               {tone === 1 && <i aria-hidden>▲</i>}
             </button>

@@ -1,4 +1,4 @@
-import { Disclosure } from './UI.tsx'
+import { Chip, Disclosure } from './UI.tsx'
 import { useState } from 'react'
 import { summarizeHealth, sourceState } from './health.ts'
 import { ageText, offline } from './pulse.ts'
@@ -50,9 +50,9 @@ export function SourceHealth({ data, error, refresh }: {
       onChange={e => search(e.target.value)} />
     <div className="health-filters" role="group" aria-label="Filter feeds">
       {Object.entries(groups).map(([item, entries]) =>
-        <button key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>
+        <Chip key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>
           {item} {entries.length}
-        </button>)}
+        </Chip>)}
     </div>
     {!shown.length && <p>{!query && filter === 'Failed' ? 'No feed errors recorded.'
       : !query && filter === 'Overdue' ? 'No overdue checks.' : 'No matches. Try another name or filter.'}</p>}

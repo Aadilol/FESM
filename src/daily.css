@@ -57,9 +57,9 @@ main .daily-updates .visit-trigger span { display: inline; }
 .daily-side:empty { display:none; }
 .daily-side { border-left:1px solid var(--line); }
 .daily-side h2:not(:first-child) { margin-top:var(--three); }
-main .daily-hero h3 { font-size:clamp(24px,2.6vw,36px); line-height:1.1; }
+main .daily-hero h2 { font-size:clamp(24px,2.6vw,36px); line-height:1.1; }
 .daily article > a { display:block; }
-.daily article > a:hover h3 { color:var(--blue-1); }
+.daily article > a:hover :is(h2, h3) { color:var(--blue-1); }
 .daily .daily-hero .media { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; margin-top:var(--two); }
 .daily article .daily-controls { margin-top:var(--cell); }
 .daily .daily-controls .action.evolution-open { margin:0; }

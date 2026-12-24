@@ -34,7 +34,7 @@ function FeatureStory({item,at,hero,region,open}: {
   return <article className={hero?'daily-hero':'daily-story'}>
     <Link href={r.url}>
       <span className="daily-tag">{region ? item.region : hero ? 'The big story' : r.category === 'World' ? 'World news' : r.category} · {country(r.code)}</span>
-      <h3>{r.title}&nbsp;↗</h3>
+      {hero ? <h2>{r.title}&nbsp;↗</h2> : <h3>{r.title}&nbsp;↗</h3>}
     </Link>
     <p>{r.source} · {stamp.format(r.published)}</p>
     {(hero || item.reports > 1) && <p>
@@ -116,7 +116,7 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
       <h1>Daily briefing</h1>
       <div className="daily-options">
         {saved ? <details className="edition-options" key={edition.at}>
-          <summary aria-label="Edition options">{issue(edition.at)}</summary>
+          <summary aria-label={issue(edition.at) + ', edition options'}>{issue(edition.at)}</summary>
           <div className="edition-options-body">
             <label htmlFor="daily-archive">Browse editions</label>
             <select id="daily-archive" value={requested} onChange={event => change(Number(event.target.value))}>

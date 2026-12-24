@@ -8,17 +8,17 @@ main :is(button, a, select, summary, input) {
     box-shadow var(--ui);
 }
 main :is(button, a, select, summary):not(:disabled):hover {
-  box-shadow: 2px 2px 0 var(--line);
+  box-shadow: var(--offset) var(--offset) 0 var(--line);
 }
 main :is(button, a, select, summary):active {
-  translate: 2px 2px;
+  translate: var(--offset) var(--offset);
   box-shadow: none !important;
-  transition: translate 80ms steps(2);
+  transition: translate var(--press);
 }
 main :focus-visible,
 main label:has(input:focus-visible) {
-  outline: 2px solid #1d5cff !important;
-  outline-offset: 2px !important;
+  outline: var(--focus) !important;
+  outline-offset: var(--offset) !important;
 }
 main button[aria-pressed='true'],
 main .action.primary,
@@ -38,7 +38,7 @@ main button[aria-pressed='true'] .spark b {
 main .action,
 main .chip {
   padding: 0 var(--two);
-  font: 500 12px var(--mono);
+  font: var(--tag);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-decoration: none;
@@ -1460,11 +1460,11 @@ main .deck .slot .card .copy a { min-height: 40px; }
 main .news-panel details p a { display: inline-flex; align-items: center; }
 @media (max-width: 410px) {
   main header nav { padding-inline: 2px; }
-  main header nav button.chip { padding-inline: 3px; letter-spacing: 0; }
+  main header nav button.chip { padding-inline: var(--two); letter-spacing: 0; }
   main .sheet :is(input, select), main .search input { font-size: 16px; }
 }
 @media (max-width: 355px) {
-  main header nav button.chip { padding-inline: 2px; letter-spacing: -0.02em; }
+  main header nav button.chip { padding-inline: var(--cell); letter-spacing: 0; }
 }
 @media (max-height: 500px) {
   main .tourbox { max-height: calc(100dvh - 140px); overflow: auto; }

@@ -302,7 +302,7 @@ main .press-copy small {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-transform: uppercase;
-  font: 500 12px/15px var(--mono);
+  font: var(--tag);
   color: var(--ink-2);
   letter-spacing: 0;
 }
@@ -340,6 +340,7 @@ main .press-card.feature:not(:has(.media)) {
   background: var(--blue-4);
   flex-basis: 152px;
 }
+main .press-card.feature:not(:has(.media)) small { color: var(--ink); }
 .feature:not(:has(.media)) strong {
   -webkit-line-clamp: 4;
   font-size: 22px;

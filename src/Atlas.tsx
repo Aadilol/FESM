@@ -853,6 +853,8 @@ export default function Atlas() {
         } as React.CSSProperties
       }
     >
+      {tab === 'Globe' && (geographic || !focus) &&
+        <h1 className="sr-only">{geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe'}</h1>}
       <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe') : tab} · {live ? 'Live view' : 'Historical view'}</span>
       <a className="skip-control" href="#view-content" onClick={event => {
         const view = document.getElementById('view-content')
@@ -1152,8 +1154,8 @@ export default function Atlas() {
           />
           <div className={'earth-scale'+(mapOnly?' dock-scale':'')} style={wideMap&&!mapOnly?{left:l.cx}:undefined} role="group" aria-label="Map scale">
             <div role="group" aria-label="Projection" className="projection">
-              <button aria-pressed={!flat} onClick={()=>{preview(-1);setFlat(false)}}>Globe</button>
-              <button aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</button>
+              <Tab aria-pressed={!flat} onClick={()=>{preview(-1);setFlat(false)}}>Globe</Tab>
+              <Tab aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</Tab>
             </div>
             <button aria-label="Zoom out" onClick={() => scale(1 / 1.5)}>
               −
