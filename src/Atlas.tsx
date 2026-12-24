@@ -538,14 +538,15 @@ export default function Atlas() {
       search
     )
       return
-    const id = setInterval(() => step((t) => t + 1), 1000 / 12)
+    // Queue rotation with the tick so both changes share one canvas paint.
+    let frame = tick
+    const id = setInterval(() => {
+      step(++frame)
+      if (activeCountry < 0 && !focus && !touch.current.size && frame % 4 === 0)
+        camera(([y, p]) => [y + 0.006, p])
+    }, 1000 / 12)
     return () => clearInterval(id)
-  }, [visiblePage, evolution, geographic, flat, area, zoom, activeCountry, hover, trace, paused, directory, live, held, settings, search])
-  useEffect(() => {
-    if (!tick) return
-    if (activeCountry < 0 && !focus && !touch.current.size && tick % 4 === 0)
-      camera(([y, p]) => [y + 0.006, p])
-  }, [tick])
+  }, [visiblePage, evolution, geographic, flat, area, zoom, activeCountry, focus, hover, trace, paused, directory, live, held, settings, search])
   useEffect(() => {
     if (!visiblePage || evolution || geographic || trace || hover >= 0 || !live || held || paused || settings || search || directory)
       return
@@ -617,6 +618,8 @@ export default function Atlas() {
           setSearch(false)
         } else if (document.querySelector('details[open]'))
           document.querySelectorAll('details[open]').forEach((el) => el.removeAttribute('open'))
+        else if (tab === 'Emerging' && document.querySelector('.emerging-back'))
+          document.querySelector<HTMLButtonElement>('.emerging-back')?.click()
         else if (expanded) expand(false)
         else if (activeCountry >= 0) setCountry(-1)
         else if (focus) pick(-1)

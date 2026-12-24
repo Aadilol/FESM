@@ -97,7 +97,8 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
   if (!edition || !reading) return <div className="daily-empty">
     <h1>Daily briefing</h1>
     <Button level="tertiary" onClick={onConversations}>Internet conversations →</Button>
-    {archive && !bundle && !error ? <p className="loading" role="status">Preparing your briefing <b/></p> :
+    {!at ? <p role="status">No snapshot for this time. Choose another point or return to live.</p> :
+      archive && !bundle && !error ? <p className="loading" role="status">Preparing your briefing <b/></p> :
       requested && archive ? <><p>{error?'Couldn’t load that edition.':'This edition is outside the seven-day archive.'}</p>
         <Button onClick={()=>change(0)}>Latest edition</Button></> :
       <p>No regional reports available in these 24 hours. Try Conversations or another time.</p>}

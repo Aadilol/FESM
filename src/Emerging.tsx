@@ -69,7 +69,7 @@ export function Emerging({data, frames, signals, news, live, brief, explore, tra
     <div className="radar" data-detail={!!opened}>
       <div className="emerging-heading">
         <h1>Emerging</h1>
-        <p>{live ? 'Recent increases in coverage and conversation' : 'At ' + stamp.format(data.asOf)}</p>
+        <p>{live ? 'Recent increases in coverage and conversation' : data.asOf ? 'At ' + stamp.format(data.asOf) : 'No snapshot for this time'}</p>
       </div>
       <div className="emerging-toolbar">
         <div role="group" aria-label="Signal type">

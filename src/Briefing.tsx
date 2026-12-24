@@ -60,7 +60,7 @@ export function Briefing({
           <span>
             {data.discovery.scanned.toLocaleString() + ' posts sampled'}
             <Popover>
-              {'Discovery samples up to 3,000 posts across communities and feeds. See Settings for the mix. The timeline counts all qualifying posts in its selected range. Recent activity compares two six-hour windows within the daily total.'}
+              {'Discovery samples up to 3,000 posts across communities and feeds. See Source health for the mix. The timeline shows the 24-hour sample at the selected time. Recent activity compares two six-hour windows within the daily total.'}
             </Popover>
           </span>
         </div>
