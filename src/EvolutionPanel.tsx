@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { countries } from './geography.ts'
 import { milestones, type Evidence, type Milestone } from './evolution.ts'
-import type { EventStory, NewsReport } from './news.ts'
+import { reportKey, type EventStory, type NewsReport } from './news.ts'
 import { Button, Link, Tab } from './UI.tsx'
 import { stamp } from './TimeMachine.tsx'
 import { offline } from './pulse.ts'
@@ -154,8 +154,8 @@ function StoryTimeline({report, at, rewind, frameFor, resume, onResumed}: Pick<P
             return <li key={step.lead.url} data-active={active}>
               <button className="evo-step" aria-expanded={active} onClick={() => select(active ? -1 : index)}>
                 <span className="evo-label">{active ? '−' : '+'} {stamp.format(step.lead.published)} · {step.label}</span>
-                {step.lead.title !== report.title && <strong>{step.lead.title}</strong>}
-                {steps.length > 1 && step.lead.title === report.title && <strong>{step.lead.source} · Selected headline</strong>}
+                <strong>{step.lead.title}</strong>
+                <span>{step.lead.source}{reportKey(step.lead.url) === reportKey(report.url) && ' · Currently viewing'}</span>
                 <span>{country(step.lead.code)} · {count(step.reports.length,'report')} · {count(step.publishers,'publisher')} so far</span>
                 {last.publishers > 1 && <span className="evo-blocks" aria-hidden="true">
                   {Array.from({length:step.publishers},(_,n) =>
