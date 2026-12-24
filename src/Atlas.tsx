@@ -1387,15 +1387,7 @@ export default function Atlas() {
                 <button onClick={() => pick(neighbors[0].id)}>
                   Related · {topics[neighbors[0].id].name}
                 </button>
-              )}{' '}
-              <button
-                onClick={() => {
-                  filter('')
-                  setSearch(true)
-                }}
-              >
-                Search posts
-              </button>
+              )}
             </Dossier>
           )}
           {focus &&
@@ -1479,7 +1471,7 @@ export default function Atlas() {
                     now={asOf}
                     fail={fail}
                     selected={!!focus && i === 0}
-                    pick={() => pick(id)}
+                    pick={focus ? undefined : () => pick(id)}
                   />
                 </div>
               )

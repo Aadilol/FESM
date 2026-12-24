@@ -48,8 +48,8 @@ export function Tooltip({ children }: { children: ReactNode }) {
 }
 const guides: Record<string, string[]> = {
   Conversations: [
+    'A conversation is a group of posts about the same topic or event. FESM groups at least two distinct posts from the past 24 hours, even when their authors aren’t replying to each other.',
     'Up to ten conversations are ranked by activity and diversity across feeds.',
-    'Each needs at least two distinct posts in the past 24 hours.',
     'Recent activity compares the last six hours with the six hours before them.',
     'Trace Origin shows when each feed first covered the conversation.',
   ],

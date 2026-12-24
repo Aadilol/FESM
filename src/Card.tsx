@@ -113,13 +113,14 @@ export function Card({
   const title = cleanHeadline(post) || post.title
   const [broken, setBroken] = useState(false)
   const photo = image && !broken
+  const Cover = pick ? 'button' : 'div'
   return (
     <article
       tabIndex={0}
       className={'card ' + (photo ? 'photo' : 'type') + (selected ? ' selected' : '')}
     >
       {photo && (
-        <button className="cover" aria-label={'Explore ' + title} onClick={pick}>
+        <Cover className="cover" aria-label={pick ? 'Explore ' + title : undefined} onClick={pick}>
           <Media
             url={image!}
             fail={() => {
@@ -127,7 +128,7 @@ export function Card({
               fail(image!)
             }}
           />
-        </button>
+        </Cover>
       )}
       <div className="copy">
         <div className="meta">
@@ -138,10 +139,10 @@ export function Card({
           {title.replace(/^APOD: \d{4} \w+ \d+ [–-] /, '')}
         </a>
       </div>
-      <div className="stats">
+      {(pick || trace) && <div className="stats">
         {pick && <button onClick={pick}>Explore →</button>}
         {trace && <button onClick={trace}>Trace origin →</button>}
-      </div>
+      </div>}
     </article>
   )
 }
