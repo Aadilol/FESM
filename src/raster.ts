@@ -1,9 +1,12 @@
-import { countryAt, landAt, flatRow, unfoldingRow } from './geography.ts'
+import { globeCoverage, countryAt, landAt, flatRow, unfoldingRow } from './geography.ts'
 import { project, sphere, randomSource } from './geometry.ts'
 import map from './map.json' with { type: 'json' }
 import type { Cluster } from './topics.ts'
 import { squares } from './squares.ts'
 export const locations = map.coords.map(([a, b]) => sphere(a, b))
+// Orient the coastline in each topic's own tangent plane, independent of the camera.
+const tangents = map.coords.map(([lon]) => sphere(lon+Math.PI/2,0))
+const meridians = map.coords.map(([lon,lat]) => sphere(lon,lat+Math.PI/2))
 export function layout(w: number, h: number, zoom: number, focus: boolean) {
   const mobile = w <= 800 || (w <= 1024 && h <= 500),
     c = mobile ? 6 : 8,
@@ -54,6 +57,8 @@ export function paint(
   for (let y = 0; y < h; y += c) rect(0, y, w, 1, grid, y % (c * 8) ? 0.44 : 1)
   regions?.clear()
   const points = project(yaw, pitch, locations)
+  const east = project(yaw,pitch,tangents)
+  const north = project(yaw,pitch,meridians)
   const peak = Math.log1p(Math.max(...clusters.map(t => t.score), 1))
   const active = clusters.map(t => Math.log1p(t.score) / peak)
   const hits = new Map<number, number>()
@@ -61,6 +66,10 @@ export function paint(
   if (!topicsView) {
     const half = r / c
     const unfolding = earth && projection > 0 && projection < 1
+    const levels = new Uint8Array(256)
+    if (earth) for (const [id, items] of earth) levels[id] = Math.min(2,items.length)
+    const coverage = earth && !l.flat && !unfolding && half <= 76
+      ? globeCoverage(half, pitch, yaw, levels) : undefined
     const cells = clusters.map(() => [] as { x: number; y: number; d: number }[])
     const borders = new Map<number, number>()
     for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++) {
@@ -77,18 +86,26 @@ export function paint(
           x = cx + i * c,
           y = cy + j * c
         if (earth) {
-          const id = morph ? morph.sample(u,yaw) : row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
-          borders.set(key(x, y), id)
+          const area = coverage?.(i,j)
+          const id = area ? area.id : morph ? morph.sample(u,yaw) : row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
+          borders.set(key(x, y), area && area.land < .5 ? 0 : id)
           if (!id) {
             rect(x, y, c, c, blue[0], 0.34)
             continue
           }
           const count = earth.get(id)?.length ?? 0
           const level = count > 1 ? 3 : count ? 2 : 1
-          rect(x, y, c, c, blue[level])
-          rect(x, y, c, 1, paper, 0.23)
-          rect(x, y, 1, c, paper, 0.23)
-          if (count) {
+          if (area) {
+            // Blend flat cell colors by the fraction of land at each activity level.
+            if (area.land < 1) rect(x,y,c,c,blue[0],.34)
+            rect(x,y,c,c,blue[1],area.land)
+            if (area.covered) rect(x,y,c,c,blue[2],area.covered)
+            if (area.busy) rect(x,y,c,c,blue[3],area.busy)
+          } else rect(x, y, c, c, blue[level])
+          const line = .23 * (area?.land ?? 1)
+          rect(x, y, c, 1, paper, line)
+          rect(x, y, 1, c, paper, line)
+          if (count && (!area || area.land >= .5)) {
             hits.set(key(x, y), id)
             if (regions && !regions.has(id)) regions.set(id, [])
             regions?.get(id)?.push([x, y, Math.min(3, level + 1)])
@@ -105,14 +122,14 @@ export function paint(
             id = n
           }
         }
-        const p = points[id]
-        const a = u * p.z - z * p.x,
-          b = v - p.y
+        const e = east[id], n = north[id]
+        const a = u*e.x + v*e.y + z*e.z,
+          b = -(u*n.x + v*n.y + z*n.z)
         const coast =
           0.09 * Math.sin(19 * a + id + Math.cos(22 * b)) +
           0.055 * Math.cos(27 * b + 10 * a) +
           0.03 * Math.cos(48 * a - 41 * b)
-        const d = Math.sqrt(2 - 2 * best) - coast
+        const d = Math.sqrt(Math.max(0, 2 - 2 * best)) - coast
         const limit = 0.205 + active[id] * 0.255
         const ocean = el.dataset.dark === 'true' ? 0.21 : 0.85
         rect(x, y, c, c, blue[0], ocean)
@@ -131,9 +148,11 @@ export function paint(
       const ages = history
         .flatMap((n, i) => Array(Math.min(n, list.length)).fill(23 - i) as number[])
         .reverse()
-      list.sort((a, b) => a.d - b.d)
-      list.forEach(({ x, y, d }, i) => {
-        const age = ages[i]
+      // Use surface area, not a rank among currently visible cells. The age
+      // bands then stay attached to the topic as it rounds the limb.
+      const radius = half * (.205 + active[id]*.255)
+      list.forEach(({ x, y, d }) => {
+        const age = ages[Math.floor(Math.PI * (Math.max(0,d)*radius)**2)]
         const intensity = active[id] * 1.75 + 2.25 - d * 2.25
         let level = Math.max(0, Math.min(3, Math.floor(intensity)))
         if (age != null) level = age < 1 ? 3 : age < 6 ? 2 : age < 12 ? 1 : 0

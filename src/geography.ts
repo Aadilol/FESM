@@ -81,6 +81,52 @@ export function landAt(lon:number,lat:number) {
       (((Math.floor(width / 2 + (lon * land.resolution) / rad) % width) + width) % width)
   ]
 }
+// Cache sub-cell positions on the sphere. Turning east or west then only
+// shifts the longitude in the source atlas, without reprojecting every sample.
+const samples = 25
+const units = land.resolution / rad
+let footprint: {half:number; pitch:number; atlas:Float64Array} | undefined
+const votes = new Uint8Array(256)
+const ids = new Uint8Array(samples)
+export function globeCoverage(half:number, pitch:number, yaw:number, levels:Uint8Array) {
+  const side = 2*half
+  if (!footprint || footprint.half !== half || footprint.pitch !== pitch) {
+    const atlas = new Float64Array(side*side*samples)
+    const d = Math.sin(pitch), c = Math.cos(pitch)
+    for (let j=0; j<side; j++) for (let i=0; i<side; i++) {
+      const centerX = (i+.5)/half-1, centerY = (j+.5)/half-1
+      if (centerX*centerX+centerY*centerY > 1) continue
+      let index = (j*side+i)*samples
+      for (let y=-2; y<=2; y++) for (let x=-2; x<=2; x++) {
+        const u = centerX+x/(5*half), v = centerY+y/(5*half)
+        const z = Math.sqrt(Math.max(0, 1-u*u-v*v))
+        const lat = Math.asin(clamp(z*d-v*c,-1,1))
+        const row = clamp(Math.floor(height/2-lat*units),0,height-1)
+        atlas[index++] = row*width + (width/2+Math.atan2(u,v*d+z*c)*units)%width
+      }
+    }
+    footprint = {half,pitch,atlas}
+  }
+  const atlas = footprint.atlas
+  const shift = (yaw*units)%width
+  return (i:number,j:number) => {
+    const start = ((j+half)*side+i+half)*samples
+    let dominant = 0, landCount = 0, covered = 0, busy = 0
+    for (let k=0; k<samples; k++) {
+      const pos = atlas[start+k]
+      const row = Math.floor(pos/width)*width
+      const id = ids[k] = grid[row + Math.floor((pos-row-shift+width)%width)]
+      if (!id) continue
+      if (++votes[id] > votes[dominant]) dominant = id
+      landCount++
+      if (levels[id]) covered++
+      if (levels[id] > 1) busy++
+    }
+    for (const id of ids) votes[id] = 0
+    return {id:dominant, land:landCount/samples, covered:covered/samples, busy:busy/samples}
+  }
+}
+
 export function firstPost(g: Conversation, asOf: number) {
   let first: Story | undefined
   for (const story of g.stories) {
