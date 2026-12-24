@@ -3,9 +3,9 @@ main :is(button, a, select, summary, input) {
   min-width: var(--hit);
   cursor: pointer;
   transition:
-    background-color var(--ui),
-    color var(--ui),
-    box-shadow var(--ui);
+    background-color var(--hover-time),
+    color var(--hover-time),
+    box-shadow var(--hover-time);
 }
 main :is(button, a, select, summary):not(:disabled):hover {
   box-shadow: var(--offset) var(--offset) 0 var(--line);
@@ -103,18 +103,18 @@ main
     .narrative summary b,
     .prose
   ) {
-  font: 400 15px/1.45 var(--sans);
+  font: var(--reading);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
 }
-main :is(.sheet, .search, .dossier, .guide, .tourbox, details[open] > :not(summary), .origin-inner) {
+main :is(.guide, .tourbox, details[open] > :not(summary)) {
   animation: enter var(--ui);
 }
 @keyframes enter {
   from {
     opacity: 0;
-    translate: 0 6px;
+    translate: 0 var(--cell);
   }
 }
 main header {
@@ -1293,8 +1293,8 @@ main .slot.lit .card {
     block-size: 0;
     overflow: clip;
     transition:
-      block-size var(--ui),
-      content-visibility var(--ui) allow-discrete;
+      block-size var(--panel-time),
+      content-visibility var(--panel-time) allow-discrete;
   }
   main details[open]::details-content {
     block-size: auto;
@@ -1476,10 +1476,7 @@ main .news-panel details p a { display: inline-flex; align-items: center; }
 }
 
 main .info-links a { display:flex; min-height: 44px; align-items:center; color:var(--blue-1); text-decoration:none; }
-main button.share-link { min-height:40px; padding:0 var(--cell); width:auto; white-space:nowrap; color:var(--blue-1); }
-main .share-field { width:100%; max-width:100%; color:var(--ink); background:var(--paper); font:16px var(--sans); }
 main .origin-top, main .brief-actions { flex-wrap:wrap; }
-main .origin-top .share-link { margin-left:auto; }
 
 main .source-health .collector-summary {
   background: var(--card);
@@ -1505,7 +1502,7 @@ main .sheet .source-health .health-actions button { color: var(--blue-1); }
 
 /* Reading surfaces and navigation share the existing type and spacing tokens. */
 main :is(.briefing, .emerging, .source-health, .tile-preview, .universal-search) p {
-  font: 400 var(--body)/1.5 var(--sans);
+  font: var(--reading);
   text-transform: none;
   letter-spacing: normal;
 }
@@ -1515,12 +1512,6 @@ main :is(.brief-list, .signals, .com-read, .daily-grid) strong {
   letter-spacing: normal;
 }
 main .brief-list button, main .signals button { padding-block: var(--two); }
-main .view-back {
-  min-height: var(--hit);
-  padding-inline: var(--cell);
-  color: var(--blue-1);
-  font: 500 var(--label) var(--mono);
-}
 main .universal-search {
   width: min(640px, 100%);
   padding: var(--two);
@@ -1551,10 +1542,6 @@ main .universal-search [role=option] {
 .universal-search [role=option][aria-selected=true] {
   background: var(--ink);
   color: var(--paper);
-}
-@media (max-width: 800px), (max-width: 1024px) and (max-height: 500px) {
-  main .view-back { position: fixed; left: 0; top: 48px; min-width: var(--hit); }
-  main .view-back span { display: none; }
 }
 
 main:has(> .time-machine) { --bar: 40px; }
@@ -1792,7 +1779,6 @@ main .briefing { overflow-anchor: none; }
 }
 @media (max-width: 900px) {
   main .daily-head { display: grid; grid-template-columns: 1fr; min-height: 120px; }
-  main .daily-head h1 { font-size: clamp(22px, 5vw, 32px); }
   main .daily-options { justify-content: space-between; }
   main .daily-options .edition-options[open] { max-width: 100%; }
 }
@@ -1803,19 +1789,4 @@ main .briefing { overflow-anchor: none; }
   main .edition-options > summary span { font-size: 13px; }
   main .daily-options .edition-options-body select { width: min(200px, 52vw); }
 
-}
-@media (prefers-reduced-motion: no-preference) {
-  .briefing .edition { view-transition-name: briefing-page; }
-  ::view-transition-group(briefing-page) { overflow: clip; animation: none; }
-  ::view-transition-image-pair(briefing-page) { isolation: isolate; }
-  ::view-transition-old(briefing-page), ::view-transition-new(briefing-page) {
-    animation: brief-slide 240ms ease-in-out both;
-    mix-blend-mode: normal;
-    object-position: top;
-  }
-  ::view-transition-old(briefing-page) { --slide: -100%; animation-direction: reverse; }
-  ::view-transition-new(briefing-page) { --slide: 100%; }
-  html[data-brief-direction=previous]::view-transition-old(briefing-page) { --slide: 100%; }
-  html[data-brief-direction=previous]::view-transition-new(briefing-page) { --slide: -100%; }
-  @keyframes brief-slide { from { transform: translateX(var(--slide)); } to { transform: translateX(0); } }
 }

@@ -1,0 +1,71 @@
+/* Navigation labels retain the map type. Reading and action text use Geist. */
+main #main-views { gap: var(--cell); }
+main #main-views .chip {
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+@media (min-width: 1001px) {
+  main header { padding-inline: var(--page-gutter); }
+  main #main-views .chip { padding-inline: var(--two); font-size: var(--small); }
+  main header .tools { gap: var(--cell); }
+}
+@media (max-width: 410px) {
+  main #main-views { gap: 0; }
+  main #main-views .chip { letter-spacing: 0; }
+}
+main .action,
+main .dossier > button,
+main .stats button,
+main .origin-link {
+  font: 550 var(--compact)/1.3 var(--sans);
+  text-transform: none;
+  letter-spacing: normal;
+}
+main .action.tertiary { padding-inline: var(--cell); }
+main .emerging { padding-inline: var(--page-gutter); }
+main :is(.daily-head, .emerging-heading, .emerging-toolbar, .emerging-list li button,
+  .daily-front > *, .daily > section, .brief-list button, .com-head, .com-guide, .com-table, .com-read) {
+  padding-inline: var(--inset);
+}
+main .brief-list button { gap: var(--two); }
+main .brief-list button[aria-pressed=true] { border-left: 0; }
+main .brief-list button strong { font: var(--row-title); letter-spacing: var(--tight); }
+main .brief-list button small, main .daily-options > span,
+main .reader > small, main .com-head > div > small {
+  font: var(--support);
+  text-transform: none;
+  letter-spacing: normal;
+}
+main .compare-scroll .com-guide { font: var(--reading); }
+main .com-line .com-value, main .time-count, main .emerging-meta { font-variant-numeric: tabular-nums; }
+main .daily h2, main .reader h2, main .emerging-detail h2, main .story-detail h2 {
+  text-wrap: balance;
+  letter-spacing: var(--tight);
+}
+main .daily-story h3, main .global-row strong, main .emerging-list strong { text-wrap: pretty; }
+main .daily .daily-hero h2 { max-width: 32ch; }
+main .daily-head .daily-options { column-gap: var(--two); }
+main .daily-head .daily-options .action { white-space: nowrap; }
+main .emerging-heading { padding-top: var(--inset); }
+main .emerging-heading p { font: var(--reading); }
+main .emerging-list li button { row-gap: var(--cell); }
+main .emerging-list .emerging-meta { line-height: 1.4; }
+main .topic-explorer .mosaic-title { letter-spacing: normal; text-transform: none; }
+main .compare-scroll .com-head { border-top: var(--rule); }
+main .compare-scroll .com-highlight { margin: 0; }
+@media (max-width: 800px) {
+  main .com-head > div > small { display: block; }
+  main .com-head select { margin-bottom: 0; }
+  main .com-head { gap: var(--two); }
+  main .com-head > div { min-width: 0; }
+  main .com-head summary {
+    font: 500 var(--small)/1.3 var(--sans);
+    gap: var(--cell);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  main .com-head > div:last-child summary { justify-content: flex-end; }
+  main .compare-scroll > p { font-size: var(--small); }
+  main .compare-scroll > p .help { vertical-align: middle; }
+  main .daily-head .daily-options { column-gap: var(--cell); }
+}

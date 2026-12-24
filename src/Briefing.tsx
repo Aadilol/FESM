@@ -1,4 +1,4 @@
-import { flushSync } from 'react-dom'
+import { transitionPage } from './motion.ts'
 import { Button, Link } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
 import { useState, useMemo, useRef } from 'react'
@@ -34,14 +34,11 @@ export function Briefing({
   const briefs = useMemo(() => daily ? [] : digest(data, requested), [daily, data, requested])
   const panel = useRef<HTMLElement>(null)
   function switchPage() {
-    const update = () => {
-      flushSync(() => onSelect(daily ? '' : undefined))
+    transitionPage('brief', daily ? 1 : -1, () => {
+      onSelect(daily ? '' : undefined)
       panel.current?.scrollTo(0,0)
       panel.current?.focus({preventScroll:true})
-    }
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return update()
-    document.documentElement.dataset.briefDirection = daily ? 'next' : 'previous'
-    document.startViewTransition(update)
+    })
   }
   const current = briefs.find((b) => b.group.key === initial) ?? briefs[0]
   const other = data.clusters

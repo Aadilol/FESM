@@ -1,3 +1,4 @@
+import { transitionPage } from './motion.ts'
 import { preference, remember } from './preferences.ts'
 import { Settings } from './Settings.tsx'
 import { isEditing, useModalFocus } from './accessibility.ts'
@@ -443,6 +444,13 @@ export default function Atlas() {
     setPage(0)
     setZoom(1)
   }
+  function navigate(mode: string, action?: () => void) {
+    transitionPage('page', views.indexOf(mode) - views.indexOf(tab), action ?? (() => {
+      finish()
+      setBriefKey(undefined)
+      changeTab(mode)
+    }))
+  }
   function changeTab(mode: string) {
     pick(-1, undefined, mode)
   }
@@ -645,9 +653,7 @@ export default function Atlas() {
       if (settings || search || isEditing(e.target)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (/^[1-4]$/.test(e.key)) {
-        finish()
-        setBriefKey(undefined)
-        changeTab(views[+e.key - 1])
+        if (!e.repeat) navigate(views[+e.key - 1])
         return
       }
       if (e.key === '[' || e.key === ']') {
@@ -992,10 +998,7 @@ export default function Atlas() {
           <button
             title="FESM — Four Eyes See More (Than Two)"
             aria-label="FESM home"
-            onClick={() => {
-              finish()
-              changeTab('Globe')
-            }}
+            onClick={() => navigate('Globe')}
           >
             <Wordmark />
           </button>
@@ -1007,9 +1010,7 @@ export default function Atlas() {
               aria-current={tab === name ? "page" : undefined}
               aria-pressed={tab === name}
               onClick={(e) => {
-                finish()
-                setBriefKey(undefined)
-                changeTab(name)
+                navigate(name)
                 e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
               }}
             >
@@ -1131,7 +1132,7 @@ export default function Atlas() {
             </Tab>
             )
           })}
-          {!geographic && <Button className="explore-conversations" onClick={() => readBrief()}>Explore conversations</Button>}
+          {!geographic && <Button className="explore-conversations" onClick={() => navigate('Briefing', () => readBrief())}>Explore conversations</Button>}
         </div>
       )}
       {earth && (
@@ -1495,10 +1496,10 @@ export default function Atlas() {
           editionProps={{live, sharedFeature, onFeatureHandled: () => setSharedFeature(null), news:pulse.data.news, focusReport, onStoryCount:setEditionCount,
           }}
           onSelect={setBriefKey}
-          compare={() => { changeTab('Topics'); setLens('Compare') }}
+          compare={() => navigate('Topics', () => { changeTab('Topics'); setLens('Compare') })}
           initial={briefKey}
           data={data}
-          explore={(g) => pick(g.anchor, g)}
+          explore={(g) => navigate('Globe', () => pick(g.anchor, g))}
           trace={openTrace}
         />
       )}
@@ -1508,12 +1509,12 @@ export default function Atlas() {
           frames={m.frames}
           signals={signals}
           news={newsSignals}
-          brief={readBrief}
+          brief={group => navigate('Briefing', () => readBrief(group))}
           live={live && !offline}
-          explore={(g) => {
+          explore={(g) => navigate('Globe', () => {
             m.pause()
             pick(g.anchor, g)
-          }}
+          })}
           trace={(g) => openTrace(g)}
           rewind={(t) => {
             setLive(false)
@@ -1525,8 +1526,8 @@ export default function Atlas() {
         <TopicExplorer
           lens={lens} change={setLens} onSampleCount={setSampleCount} data={data} reports={pulse.data.news}
           hours={reportHours} cell={c} dark={dark} trace={openTrace}
-          explore={id => pick(id)}
-          geographic={(countryId, category) => {
+          explore={id => navigate('Globe', () => pick(id))}
+          geographic={(countryId, category) => navigate('Globe', () => {
             changeTab('Globe')
             setEarth(true)
             setArea(undefined)
@@ -1537,7 +1538,7 @@ export default function Atlas() {
             fold(false)
             hideView(false)
             setCountry(countryId)
-          }}
+          })}
         />
       )}
       </>}
