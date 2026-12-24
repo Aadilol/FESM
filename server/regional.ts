@@ -1,4 +1,4 @@
-import { boundedText, sourceFetch, publicLink } from './source.ts'
+import { feedFailure, boundedText, sourceFetch, publicLink } from './source.ts'
 import { editions, englishEdition } from './editions.ts'
 import { XMLParser } from 'fast-xml-parser'
 import { decodeHTML } from 'entities'
@@ -17,7 +17,7 @@ export const feeds: Record<string, string> = {
   'CBC Canada': 'https://www.cbc.ca/webfeed/rss/rss-canada',
   'The Hindu': 'https://www.thehindu.com/news/national/feeder/default.rss',
   Dawn: 'https://www.dawn.com/feeds/home',
-  'Punch Nigeria': 'https://punchng.com/feed/',
+  'Punch Nigeria': 'https://rss.punchng.com/v1/category/latest_news',
   'France 24': 'https://www.france24.com/en/rss',
   MercoPress: 'https://en.mercopress.com/rss',
   'Japan Times': 'https://www.japantimes.co.jp/feed/',
@@ -184,8 +184,7 @@ export function regional(db: DatabaseSync) {
           recovered.run(source)
           done.run(Date.now(), now + (editions[source] ? 1800000 : 900000), source)
         } catch (e) {
-          const reason = e instanceof Error && /^HTTP [0-9]{3}$/.test(e.message) ? e.message
-            : e instanceof Error && e.name === 'TimeoutError' ? 'Timed out' : 'Feed unavailable'
+          const reason = feedFailure(e)
           failed.run(source, reason)
           console.warn(source, reason)
         }

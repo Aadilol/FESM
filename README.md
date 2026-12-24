@@ -53,6 +53,14 @@ The tag `mvp-baseline` records the original code before environment separation. 
 
 FESM opens on Globe. On desktop, up to six cards follow the visible regions. FESM maps recent public posts onto a rotating globe. A local Node server samples 21 feeds and saves short publisher excerpts, titles, tags, timestamps, source names and public URLs in SQLite. The browser receives topic counts, hourly activity and linked samples. The database stays on this machine. Geographic lookups send public account handles to DEV or GitHub. Opening a story visits the original site.
 
+## Local staging with automatic collection
+
+With Node 24 and dependencies installed, run `npm run build:staging` after frontend changes, then `npm run start:staging`. Open [local FESM](http://127.0.0.1:8081/). The server starts a supervisor once it is listening. No second terminal is needed. Stop the Vite staging server before starting this one.
+
+The supervisor checks SQLite every five seconds. A healthy independent collector keeps its lease. If that lease expires or is released, the supervisor starts a worker. A crashed child is retried with a delay starting at five seconds and doubling to a maximum of one minute. A managed worker that has not completed a cycle in 150 seconds is replaced. Individual feed errors do not trigger restarts. After a hard stop of both processes, allow up to 150 seconds for the abandoned lease to expire.
+
+Stopping local staging also stops its managed worker. For collection while the web server is offline, use the separate services below. Docker Compose and `npm run collector` use the same supervisor. The production web process remains independent.
+
 ## Compiled Node server
 
 Use Node 24 from the repository root. To exercise the production code locally with staging data, use a fresh terminal with no FESM_ENV, HOST or PORT overrides. Save any standalone export outside dist before rebuilding. Vite clears dist on a normal build.
@@ -90,7 +98,7 @@ Keep the project name fixed across releases to reuse the news and certificate vo
 
 ## Monitoring
 
-Select the header status or Settings → Source health. Filter by primary or regional feed, search by name, or select Issues to see failures and overdue checks first. Counts represent stored posts over seven days before ranking. A successful fetch can return zero relevant posts. The view shows current source status even while exploring history. Offline exports show the saved state.
+Select the header status or Settings → Source health. The collector panel shows Running, Starting, Stalled or Stopped. A lost browser connection shows cached results and leaves collector status unknown. Filter by feed group, search by name or select Failed, Overdue or Pending. Failed means the last attempt recorded an error. Overdue means a scheduled check is late without a recorded error. Pending means the feed is awaiting its first result. Counts represent stored posts over seven days before ranking. A successful fetch can return zero relevant posts. The view shows current source status even while exploring history. Offline exports show the saved state.
 
 - Live means every configured feed has succeeded and none are overdue. Partial includes pending feeds. A failed feed keeps its previous successful timestamp. A check is overdue 150 seconds after its due time.
 - Delayed means the production collector lease is missing or expired, its last cycle is at least 150 seconds old, or all successful fetches are over ten minutes old. Cached indicates connection failure or no current feed with outstanding issues. Development uses on-demand collection and omits lease checks.
@@ -136,7 +144,7 @@ The live version needs the Node API. Hosting the static assets alone does not ru
 
 ## Navigation
 
-Keys **1–6** open Globe, Briefing, Topics, Discover, Emerging and Compare. Use **[** and **]** to choose the timeline range. The range sets the available replay window. The displayed daily, weekly and two-hour counts retain their own labeled periods at the selected moment. Use **Space** for playback, **Esc** to close a panel and **Ctrl/⌘ K** for search. Settings contains the tour, shortcuts and optional feedback.
+Keys **1–4** open Globe, Briefing, Topics and Emerging. Use **[** and **]** to choose the timeline range. The range sets the available replay window. The displayed daily, weekly and two-hour counts retain their own labeled periods at the selected moment. Use **Space** for playback, **Esc** to close a panel and **Ctrl/⌘ K** for search. Settings contains the tour, shortcuts and optional feedback.
 
 ## Conversation Intelligence
 
@@ -150,7 +158,7 @@ Local English-language rules check actor, predicate and object for matching or o
 
 ## Community Intelligence
 
-Open **Compare**. Pick any two groups to compare the share of their sampled posts in each topic. Groups describe publishing venues. They are not demographic labels. Counts use the previous 24 hours and deduplicate links and titles within each group. A post can count in both groups. Groups with fewer than ten items are marked sparse. Rows are ordered by absolute percentage-point difference, with unclassified posts last. The comparison splits additional public affairs, conflict, health and sport headlines out of Around the web. Select a topic for up to three recent examples per side. Shared conversations use the smaller semantic discovery sample. Trace Origin can include earlier evidence. Older frames use saved headline samples.
+Open **Topics → Compare**. Pick any two groups to compare the share of their sampled posts in each topic. Groups describe publishing venues. They are not demographic labels. Counts use the previous 24 hours and deduplicate links and titles within each group. A post can count in both groups. Groups with fewer than ten items are marked sparse. Rows are ordered by absolute percentage-point difference, with unclassified posts last. The comparison splits additional public affairs, conflict, health and sport headlines out of Around the web. Select a topic for up to three recent examples per side. Shared conversations use the smaller semantic discovery sample. Trace Origin can include earlier evidence. Older frames use saved headline samples.
 
 Bluesky samples Discover and Mastodon samples trending public posts on mastodon.social. Both filter for English and skip labeled or sensitive posts where flagged. YouTube samples BBC News and Veritasium. Feed timestamps can represent publication, submission or upload. Source selection, volume and publication cadence affect all comparisons.
 
@@ -187,7 +195,7 @@ Visible tabs check `GET /api/pulse` every minute after initialization. They retr
 | [Mastodon](https://mastodon.social/api/v1/trends/statuses?limit=40) | Trending public statuses | 15 minutes |
 | [Bluesky](https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3Az72i7hdynmk6r22z27h6tvur%2Fapp.bsky.feed.generator%2Fwhats-hot&limit=100) | Discover | 15 minutes |
 | [YouTube Science](https://www.youtube.com/feeds/videos.xml?channel_id=UCHnyfMqiRRG1u-2MsSQLbXA) | Channel uploads | 15 minutes |
-| [MarketWatch](https://feeds.marketwatch.com/marketwatch/topstories/) | RSS headlines | 15 minutes |
+| [MarketWatch](https://feeds.content.dowjones.io/public/rss/mw_topstories) | RSS headlines | 15 minutes |
 | [Dezeen](https://www.dezeen.com/feed/) | RSS headlines | 15 minutes |
 | [Lobsters](https://lobste.rs/rss) | RSS headlines | 15 minutes |
 | [Variety](https://variety.com/feed/) | RSS headlines | 15 minutes |
@@ -226,9 +234,13 @@ Each square is a feed event. Orange marks the earliest timestamp on that feed. E
 
 The trace combines the selected discovery with earlier versions identified by the discovery tracker. This can include posts which have aged out of the current group. Exact URL matches on other feeds are preserved separately from globe counts in new snapshots. Prior archives may lack this evidence. A Hacker News timestamp describes the submission, even when the article predates it. Links and inferred semantic matches are distinct. FESM cannot determine the first author worldwide or prove that one publisher influenced another. Publisher identifiers use domains or the account path for DEV, GitHub and Medium.
 
-## Discover
+## Topics and conversation discovery
 
-Select **Discover** to drift through active topics. The tour advances every twenty seconds. **Something else** chooses another active topic. The search button or Ctrl/Command K opens a searchable list of semantic discoveries, topics and headlines. Select a discovery to track matching posts over time. Select **Topics** for a volume treemap, with darker blue indicating stronger growth on light paper.
+Open **Topics** to explore three treemaps. **Topics** counts semantic posts and opens the selected topic on the semantic globe. **Countries** and **Categories** count mapped regional reports and open the geographic globe at the selected country or with the category filter applied. Each tile counts a report URL once. These counts reflect monitored coverage, so they can differ from the global timeline total.
+
+Tile size uses a square-root scale. Colour compares activity against the preceding period. At 7D, size covers the week while growth compares the latest two 24-hour periods. Orange triangles mark increases. Hover or focus a tile to preview a headline when available. Use **Compare** for community shares over the 24 hours ending at the selected time.
+
+Ctrl/Command K opens a searchable list of semantic discoveries, topics and posts. Select a discovery to track matching posts over time.
 
 As the live page polls, a separate Node process checks for new conversations roughly every two minutes. It uses the quantized [MiniLM sentence encoder](https://huggingface.co/Xenova/all-MiniLM-L6-v2) through Transformers.js. The first run downloads about 24 MB under `.murmur/models`. Inference runs on the CPU. No post text is sent to an embedding service. SQLite caches 384-dimensional vectors keyed by model and headline. The worker looks at up to 3,000 recent unique titles from the past 24 hours. Missing models or temporary failures leave broad topics available and the worker retries. Failed runs can reuse recent groups for up to ten minutes. Offline exports retain the latest discovery results.
 
@@ -246,11 +258,11 @@ The checked-in coordinates in `src/map.json` come from a constrained projection 
 
 Drag to rotate. Scroll, pinch or use plus and minus to zoom. Click an image or map label to explore a cluster, or follow the headline to its source. Cards rotate every ten seconds. Hover for counts. Settings includes dark paper, animation controls, replay speed and feed status. Reduced motion starts the globe and tour paused. Historical labels and counts describe the sampled feeds.
 
-Image cards use public RSS and DEV feed metadata, GitHub social previews and YouTube thumbnails. Images load from their original hosts without a referrer. They need network access even in the standalone export. Unavailable images fall back to type. The mobile carousel includes a thumbnail strip. Drift shows a single hero, and sparse topics or early snapshots may have fewer images.
+Image cards use public RSS and DEV feed metadata, GitHub social previews and YouTube thumbnails. Images load from their original hosts without a referrer. They need network access even in the standalone export. Unavailable images fall back to type. The mobile carousel includes a thumbnail strip. Sparse topics or early snapshots may have fewer images.
 
 ## Keyboard and touch access
 
-Tab reveals a navigation shortcut and a globe selector. Choose a topic or country directly, or focus the globe and use the arrow keys to rotate it. Plus and minus zoom. Keys 1–6 switch views. Ctrl+K or Command+K opens search. Escape closes the active panel. Expand the timeline and use left and right arrows on the slider to move between snapshots.
+Tab reveals a navigation shortcut and a globe selector. Choose a topic or country directly, or focus the globe and use the arrow keys to rotate it. Plus and minus zoom. Keys 1–4 switch views. Ctrl+K or Command+K opens search. Escape closes the active panel. Expand the timeline and use left and right arrows on the slider to move between snapshots.
 
 Tick sound and light vibration default to on. Change them together in Settings. The choice is stored in this browser. Audio starts after interaction and vibration depends on device support. Reduced motion pauses automatic movement and suppresses interface animations.
 

@@ -7,6 +7,7 @@ if (runtime.environment === 'development')
 
 const db = openDatabase()
 const lease = acquire(db)
+process.send?.(lease.owner)
 const store = createStore(db, undefined, true)
 const worker = collector(store, lease)
 let stopping = false
@@ -18,6 +19,7 @@ async function stop() {
   setTimeout(() => process.exit(1), 180000).unref()
   await worker.stop()
   await store.close()
+  if (process.connected) process.disconnect()
   console.log('Collector stopped')
 }
 
@@ -31,6 +33,7 @@ async function run() {
   }
 }
 const timer = setInterval(run, cadence)
+process.on('disconnect', stop)
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
 console.log('Starting collector', runtime.environment)

@@ -1,3 +1,4 @@
+import { supervise } from './supervise.ts'
 import { observe } from './observe.ts'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
@@ -20,13 +21,14 @@ try {
 }
 console.log('FESM listening', runtime.environment, address.host, address.port)
 
+const stopCollector = localStage ? supervise() : undefined
 let stopping = false
 async function stop() {
   if (stopping) return
   stopping = true
   console.log('FESM draining requests')
   setTimeout(() => process.exit(1), 180000).unref()
-  await new Promise<void>(resolve => server.close(() => resolve()))
+  await Promise.all([stopCollector?.(), new Promise<void>(resolve => server.close(() => resolve()))])
   await store.close()
   console.log('FESM stopped')
 }

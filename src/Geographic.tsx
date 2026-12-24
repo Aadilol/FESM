@@ -17,7 +17,6 @@ export function Geographic({
   openHeadline,
   hours,
   asOf,
-  hold,
   news,
   crossOnly,
   toggleCross,
@@ -54,7 +53,6 @@ export function Geographic({
   toggleLocal: () => void
   hours: number
   asOf: number
-  hold: (v: boolean) => void
   news: Map<number, EventStory[]>
   section: string
   filter: (s: string) => void
@@ -218,7 +216,6 @@ export function Geographic({
         openHeadline={openHeadline}
         hours={hours}
         asOf={asOf}
-        hold={hold}
         city={city}
         allStories={news}
         stories={localNews!}

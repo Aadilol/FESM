@@ -48,24 +48,15 @@ export function CountryBrief({
         ? 'International'
         : 'Unknown'
   const span = events[0].spanHours === 0.5 ? '30 minutes' : '3 hours'
-  const [top, volume] = categories[0]
+  const [, volume] = categories[0]
   const change = (s: string) => select(scope === s ? '' : s)
   return (
     <section className="country-brief" aria-label="Country briefing">
       <small>Country briefing · {hours === 168 ? '7D' : hours + 'H'}</small>
-      <h3>
-        {events.length === 1
-          ? 'One event in view'
-          : categories[1]?.[1] === volume
-            ? 'Several subjects share the lead'
-            : label(top) + ' leads coverage'}
-      </h3>
-      <p>
-        {count(volume, 'event')} in {label(top).toLowerCase()} · {count(publishers, 'publisher')} across{' '}
-        {count(events.length, 'event')}
-      </p>
+      <p>{count(events.length, 'story')} · {count(publishers, 'publisher')}</p>
       {!!filters.length && <p>Filtered by {filters.join(', ')}</p>}
       <Share country={events[0].lead.code} title={countries.find(c => c.code === events[0].lead.code)?.name + ' · FESM country briefing'} />
+      <Disclosure title="Coverage breakdown">
       <div className="beats" aria-label="Filter events by category">
         {categories.map(([beat, n]) => (
           <button key={beat} aria-pressed={scope === beat} onClick={() => change(beat)}>
@@ -110,7 +101,7 @@ export function CountryBrief({
           </small>
         </button>
       )}
-      <h4>Reporting by origin</h4>
+      <h4>Local and international coverage</h4>
       <div className="brief-sides">
         {(['Local', 'International', 'Unknown'] as const).map((k) =>
           k === 'Unknown' && !coverage[k].length ? null : coverage[k].length ? (
@@ -144,6 +135,7 @@ export function CountryBrief({
           ))}
         </Disclosure>
       )}
+      </Disclosure>
       <Disclosure title="How to read this">
         <p>
           Bars count events by lead category. Select a bar to narrow the story list. Reporting counts

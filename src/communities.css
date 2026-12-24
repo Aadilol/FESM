@@ -167,3 +167,23 @@
     padding: var(--two);
   }
 }
+
+.com-sample { display: block; color: var(--ink-2); }
+.communities .com-guide {
+  margin: 0;
+  font: 15px/1.4 var(--sans);
+  text-transform: none;
+}
+.communities .com-highlight { background: var(--card); }
+.com-line .com-value {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  text-align: left;
+  font: 600 14px/1.25 var(--sans);
+}
+.com-line .com-value:nth-child(2) { justify-items: end; text-align: right; }
+.com-line .com-value small { font: 12px/1.25 var(--mono); }
+.com-line .com-value i { width: 100%; min-height: var(--cell); }
+.com-table > .action { margin-top: var(--cell); }
+.communities .com-table { max-height: none; overflow: visible; }

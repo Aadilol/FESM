@@ -1,18 +1,13 @@
 import { sections } from './communities.ts'
 import { useEffect, useRef, useState } from 'react'
+import { cleanHeadline, headlineQuality, headlineTerms, sameHeadline } from './headline.ts'
+import { aroundTheWeb } from './topics.ts'
 import { ageText } from './pulse.ts'
 import type { Story, Cluster } from './topics.ts'
 export type Entry = { post: Story; item: Cluster; image?: string }
 export function candidates(items: Cluster[], media: Record<string, string>) {
   return items.flatMap((item) =>
     item.stories
-      .filter(
-        (s) =>
-          s.title.match(/[a-z]/gi)?.length &&
-          !/free download|coupon code|betting|casino|buy now|rice cooker|payday loan|promo code/i.test(
-            s.title,
-          ),
-      )
       .map((post) => {
         let image = media[post.url]
         const video = post.url.match(
@@ -25,38 +20,39 @@ export function candidates(items: Cluster[], media: Record<string, string>) {
       }),
   )
 }
-export function choose(pool: Entry[], page: number, num: number) {
-  const selected: Entry[] = []
+export function choose(pool: Entry[], page: number, num: number, asOf: number) {
+  const candidates = pool.flatMap(entry => {
+    const title = cleanHeadline(entry.post)
+    const quality = headlineQuality(entry.post, title)
+    if (quality <= .2) return []
+    const age = Math.max(0, asOf - entry.post.published) / 3600000
+    const topic = entry.item
+    const freshness = 1 / (1 + age / 30)
+    const activity = 1 + Math.log1p(topic.history[23]) * .16
+    const words = headlineTerms(title)
+    const priority = quality * freshness * activity * (entry.image ? 1.35 : 1) *
+      (topic.id === aroundTheWeb ? .55 : 1)
+    return [{ entry, words, priority }]
+  })
+  const selected: typeof candidates = []
+
   for (let i = 0; i < num; i++) {
-    const remaining = pool.filter((e) => !selected.some((a) => a.post.url === e.post.url))
-    const distinct = remaining.filter((e) => !selected.some((a) => a.item.id === e.item.id))
-    const available = distinct.length ? distinct : remaining
-    const score = (e: Entry) => {
-      const c = e.item
-      return (
-        (1 + Math.log1p(c.history[23] + Math.max(0, c.history[23] - c.history[22]))) *
-        (selected.some((a) => a.post.source === e.post.source) ? 0.09 : 1) *
-        Math.pow(
-          0.35,
-          selected.filter((a) => sections[a.post.source] === sections[e.post.source]).length,
-        ) *
-        (selected.some((a) => a.item === c) ? 0.05 : 1) *
-        (e.image ? 2 : 1)
-      )
-    }
-    const photos = available.filter((e) => e.image)
-    const ranked = (i < 3 && photos.length ? photos : available).sort((a, b) => score(b) - score(a))
+    const ranked = candidates.flatMap(candidate => {
+      const { entry } = candidate
+      const sameTopic = selected.filter(item => item.entry.item.id === entry.item.id).length
+      if (sameTopic && entry.item.id === aroundTheWeb) return []
+      if (selected.some(item => item.entry.post.url === entry.post.url || sameHeadline(item.words, candidate.words))) return []
+      const sameFeed = selected.filter(item => item.entry.post.source === entry.post.source).length
+      const sameCommunity = selected.filter(item => sections[item.entry.post.source] === sections[entry.post.source]).length
+      const value = candidate.priority * .38 ** sameTopic * .4 ** sameFeed * .72 ** sameCommunity
+      return [{ candidate, value }]
+    }).sort((a, b) => b.value - a.value)
     if (!ranked.length) break
-    const best = ranked[0]
-    const alternatives = ranked.filter(
-      (e) =>
-        e.post.source === best.post.source &&
-        !!e.image === !!best.image &&
-        score(e) >= score(best) * 0.45,
-    )
-    selected.push(alternatives[page % alternatives.length])
+    // Rotate among similarly useful stories without cycling through the long tail.
+    const alternatives = ranked.filter(item => item.value >= ranked[0].value * .8).slice(0, 4)
+    selected.push(alternatives[page % alternatives.length].candidate)
   }
-  return selected
+  return selected.map(item => item.entry)
 }
 export function Media({ url, fail }: { url: string; fail: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -113,7 +109,8 @@ export function Card({
   trace?: () => void
   selected?: boolean
 }) {
-  const { post, item, image } = entry
+  const { post, image } = entry
+  const title = cleanHeadline(post) || post.title
   const [broken, setBroken] = useState(false)
   const photo = image && !broken
   return (
@@ -122,7 +119,7 @@ export function Card({
       className={'card ' + (photo ? 'photo' : 'type') + (selected ? ' selected' : '')}
     >
       {photo && (
-        <button className="cover" aria-label={'Explore ' + post.title} onClick={pick}>
+        <button className="cover" aria-label={'Explore ' + title} onClick={pick}>
           <Media
             url={image!}
             fail={() => {
@@ -138,18 +135,12 @@ export function Card({
           {post.source} · {ageText(post.published, now)}
         </div>
         <a href={post.url} target="_blank" rel="noreferrer" title={post.title}>
-          {post.title.replace(/^APOD: \d{4} \w+ \d+ [–-] /, '')}
+          {title.replace(/^APOD: \d{4} \w+ \d+ [–-] /, '')}
         </a>
       </div>
       <div className="stats">
         {pick && <button onClick={pick}>Explore →</button>}
-        {trace && <button onClick={trace}>Trace origin →</button>} {item.count} posts · 7d{' '}
-        {item.change !== null && (
-          <span>
-            {item.change > 0 && <i>▲</i>}
-            {item.change}%
-          </span>
-        )}
+        {trace && <button onClick={trace}>Trace origin →</button>}
       </div>
     </article>
   )

@@ -1,3 +1,4 @@
+import { useModalFocus } from './accessibility.ts'
 import { Share } from './Share.tsx'
 import { Help, Button, Disclosure } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
@@ -32,31 +33,20 @@ export function TraceOrigin({ session, close, locate }: Props) {
   }, [snapshot, topic])
   const [key, choose] = useState(initial?.key ?? groups[0]?.key)
   const group = groups.find((g) => g.key === key)
+  useModalFocus(dialog, true, '.trace-close')
   useEffect(() => {
-    const el = dialog.current!
-    const prior = document.activeElement as HTMLElement
-    const others = Array.from(el.parentElement!.children).filter(
-      (n): n is HTMLElement => n instanceof HTMLElement && n !== el,
-    )
-    others.forEach((n) => (n.inert = true))
-    el.focus()
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !el.querySelector(':popover-open')) {
-        const open = el.querySelector('details[open]')
-        if (open) open.removeAttribute('open')
-        else close()
-      }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || dialog.current?.querySelector(':popover-open')) return
+      const open = dialog.current?.querySelector('details[open]')
+      if (open) open.removeAttribute('open')
+      else close()
     }
     window.addEventListener('keydown', escape)
-    return () => {
-      window.removeEventListener('keydown', escape)
-      others.forEach((n) => (n.inert = false))
-      prior?.focus()
-    }
-  }, [])
+    return () => window.removeEventListener('keydown', escape)
+  }, [close])
   useEffect(() => {
     if (group)
-      history.replaceState(null, '', '#trace=' + encodeURIComponent(group.key) + '&at=' + snapshot.asOf)
+      history.replaceState(history.state, '', '#trace=' + encodeURIComponent(group.key) + '&at=' + snapshot.asOf)
   }, [group])
   return (
     <section
@@ -79,7 +69,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
           </span>
           {group && <Share title={group.name} trace={group.key} />}
           <Help view="Trace" />
-          <button onClick={close}>Close ×</button>
+          <button className="trace-close" onClick={close}>Close ×</button>
         </div>
         {group ? (
           <>

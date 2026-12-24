@@ -1,40 +1,101 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { countries } from './geography.ts'
 import { milestones, type Evidence, type Milestone } from './evolution.ts'
-import type { NewsReport } from './news.ts'
-import { Button, Link } from './UI.tsx'
+import type { EventStory, NewsReport } from './news.ts'
+import { Button, Link, Tab } from './UI.tsx'
 import { stamp } from './TimeMachine.tsx'
 import { offline } from './pulse.ts'
+import { StoryCoverage } from './StoryCoverage.tsx'
+import { Share } from './Share.tsx'
+import { Media } from './Card.tsx'
 import './evolution.css'
 
-export const EvolutionContext = createContext<(report:NewsReport, at?:number) => void>(() => {})
+export type StoryOptions = {
+  story?: EventStory
+  onCountry?: () => void
+  onPin?: (pinned: boolean) => void
+  pinned?: boolean
+}
+
+export const EvolutionContext = createContext<(report: NewsReport, at?: number, options?: StoryOptions) => void>(() => {})
 const country = (code:string) => countries.find(c => c.code === code)?.name ?? code
 const count = (n:number, noun:string) => n + ' ' + noun + (n === 1 ? '' : 's')
 
 export function EvolutionButton({report, before, at}: {report:NewsReport; before?:()=>void; at?:number}) {
   const open = useContext(EvolutionContext)
-  if (!report.eventId || offline) return null
   return <Button className="evolution-open" aria-haspopup="dialog"
-    onClick={() => {before?.(); open(report, at)}}>Story evolution</Button>
+    onClick={() => {before?.(); open(report, at)}}>Story details</Button>
 }
 
-type Props = {
+type Props = StoryOptions & {
+  trace?: () => void
+  narrative?: React.ReactNode
   report: NewsReport
   at: number
   close: () => void
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report,at,close,rewind,frameFor}: Props) {
+export function EvolutionPanel({report, at, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [view, setView] = useState<'Overview' | 'Timeline' | 'Coverage'>('Overview')
+  const [broken, failImage] = useState(false)
+  const [isPinned, setPinned] = useState(!!pinned)
+  const timeline = !!trace || (!!report.eventId && !offline)
+  const coverage = !!story || !!narrative
+  const image = report.image ?? story?.reports.find(item => item.image)?.image
+  useEffect(() => { dialog.current?.showModal() }, [])
+  function closePanel() { dialog.current?.close() }
+
+  return <dialog className="evolution story-detail" ref={dialog} aria-labelledby="story-detail-title"
+    onClose={close} onClick={event => { if (event.target === dialog.current) closePanel() }}>
+    <div>
+      <div className="evo-header">
+        <span>Story details</span>
+        <Button level="tertiary" autoFocus onClick={closePanel}>Close</Button>
+      </div>
+      <div className="story-detail-heading">
+        <p>{country(report.code)} · {report.source} · {stamp.format(report.published)}</p>
+        <h2 id="story-detail-title">{report.title}</h2>
+      </div>
+      {(timeline || coverage) && <div className="story-detail-tabs" role="group" aria-label="Story view">
+        <Tab aria-pressed={view === 'Overview'} onClick={() => setView('Overview')}>Overview</Tab>
+        {timeline && <Tab aria-pressed={view === 'Timeline'} onClick={() => setView('Timeline')}>Timeline</Tab>}
+        {coverage && <Tab aria-pressed={view === 'Coverage'} onClick={() => setView('Coverage')}>Coverage</Tab>}
+      </div>}
+      {view === 'Overview' && <section>
+        {image && !broken && <div className="story-detail-media"><Media url={image} fail={() => failImage(true)}/></div>}
+        {story && <p>{count(story.reports.length, 'report')} · {count(story.publishers, 'publisher')}</p>}
+        {report.context && <p>{report.context}</p>}
+        <div className="story-detail-actions">
+          <Link className="action primary" href={report.url}>Read original article ↗</Link>
+          <Share title={report.title} country={report.code} story={report.url} />
+          {onCountry && <Button level="tertiary" onClick={() => { closePanel(); onCountry() }}>Explore country →</Button>}
+          {onPin && <Button level="tertiary" aria-pressed={isPinned} onClick={() => {
+            onPin(!isPinned)
+            setPinned(!isPinned)
+          }}>{isPinned ? 'Unpin story' : 'Pin story'}</Button>}
+        </div>
+      </section>}
+      {view === 'Timeline' && <section aria-label="Timeline">
+        {trace && <Button onClick={() => { closePanel(); trace() }}>Trace conversation →</Button>}
+        {report.eventId && !offline && <StoryTimeline report={report} at={at} frameFor={frameFor}
+          rewind={(point, time) => { closePanel(); rewind(point, time) }}/>}
+      </section>}
+      {view === 'Coverage' && <section aria-label="Coverage">
+        {story && <StoryCoverage story={story}/>}
+        {narrative}
+      </section>}
+    </div>
+  </dialog>
+}
+
+function StoryTimeline({report, at, rewind, frameFor}: Pick<Props, 'report' | 'at' | 'rewind' | 'frameFor'>) {
   const [steps, setSteps] = useState<Milestone[]>()
   const [failed, fail] = useState(false)
   const [attempt, retry] = useState(0)
   const [selected, select] = useState(0)
   const [sortLatest, reverse] = useState(false)
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
   useEffect(() => {
     const controller = new AbortController()
     fail(false)
@@ -53,16 +114,8 @@ export function EvolutionPanel({report,at,close,rewind,frameFor}: Props) {
   const span = minutes >= 1440 ? count(Math.floor(minutes/1440),'day') :
     minutes >= 60 ? count(Math.floor(minutes/60),'hour') : count(minutes,'minute')
   const ordered = sortLatest ? steps?.slice().reverse() : steps
-  return <dialog className="evolution" ref={dialog} aria-labelledby="evolution-title"
-    onClose={close} onClick={e => {if (e.target === dialog.current) dialog.current.close()}}>
-    <div>
-      <div className="evo-header">
-        <h2 id="evolution-title">Story evolution</h2>
-        <Button level="tertiary" onClick={() => dialog.current?.close()}>Close</Button>
-      </div>
-      <section>
-        <div className="evo-label">Through {stamp.format(at)}</div>
-        <h3>{report.title}</h3>
+  return <>
+        <p className="evo-label">Through {stamp.format(at)}</p>
         {failed ? <p role="alert">Couldn’t load this event. <Button onClick={() => retry(attempt+1)}>Try again</Button></p>
           : !steps ? <p role="status" className="loading">Loading reports <b/></p>
           : !last ? <p>No matching reports remain for this time. Reopen the story on the live globe.</p>
@@ -103,7 +156,7 @@ export function EvolutionPanel({report,at,close,rewind,frameFor}: Props) {
                 {step.countries.length > 1 && <><div className="evo-label">Event locations</div>
                 <p>{step.countries.map(country).join(' · ')}</p></>}
                 <p>First seen by FESM {stamp.format(step.lead.observed)}.</p>
-                {frame && <Button onClick={() => {dialog.current?.close(); rewind(step.lead,frame)}}>
+                {frame && <Button onClick={() => rewind(step.lead, frame)}>
                   View globe at {stamp.format(frame)} →
                 </Button>}
                 <div className="evo-label">Published reports{step.through !== step.lead.published && ' through ' + stamp.format(step.through)}</div>
@@ -120,7 +173,5 @@ export function EvolutionPanel({report,at,close,rewind,frameFor}: Props) {
             <p>Locations and event links are inferred and can change. First report means the earliest publication in the available sample. Globe links use a snapshot near the time FESM collected the report, within your selected range.</p>
           </details>
         </>}
-      </section>
-    </div>
-  </dialog>
+  </>
 }

@@ -1,6 +1,5 @@
 import { Share } from './Share.tsx'
-import { Popover, Button, Link, Tab } from './UI.tsx'
-import { Communities } from './Communities.tsx'
+import { Popover, Button, Link } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
 import { useState, useMemo } from 'react'
 import { digest } from './brief.ts'
@@ -23,17 +22,16 @@ type Props = {
 
 export function Briefing({
   initial,
+  onSelect,
   data,
   trace,
   explore,
-  community,
   compare,
   editionProps,
-}: Props & { community: boolean; compare: () => void; editionProps: EditionProps }) {
-  const [daily, setDaily] = useState(!initial)
-  const [selected, select] = useState(initial)
-  const briefs = useMemo(() => daily || community ? [] : digest(data, initial), [daily, community, data, initial])
-  const current = briefs.find((b) => b.group.key === selected) ?? briefs[0]
+}: Props & { compare: () => void; editionProps: EditionProps; onSelect: (key: string | undefined) => void }) {
+  const daily = initial === undefined
+  const briefs = useMemo(() => daily ? [] : digest(data, initial), [daily, data, initial])
+  const current = briefs.find((b) => b.group.key === initial) ?? briefs[0]
   const other = data.clusters
     .flatMap((c) => c.stories)
     .filter(
@@ -52,40 +50,31 @@ export function Briefing({
     .map((section) => other.find((s) => section.includes(s.source)))
     .filter((s) => !!s)
   return (
-    <section className="emerging briefing" aria-label={community ? 'Compare' : 'Daily briefing'}>
+    <section id="view-content" tabIndex={-1} className="emerging briefing" aria-label="Daily briefing">
       <div className="edition">
-        {!community && <div className="edition-tabs" role="group" aria-label="Briefing view">
-          <Tab aria-pressed={daily} onClick={() => setDaily(true)}>Edition</Tab>
-          <Tab aria-pressed={!daily} onClick={() => setDaily(false)}>Conversations</Tab>
-        </div>}
-        {!community && daily ? <DailyEdition {...editionProps} at={data.asOf}/> : <>
+        {daily ? <DailyEdition {...editionProps} at={data.asOf} onConversations={() => onSelect('')}/> : <>
+        <div className="briefing-return"><Button level="tertiary" onClick={() => onSelect(undefined)}>← Daily briefing</Button></div>
         <div className="dateline">
-          <h1>{community ? 'Compare' : 'Conversations'}</h1>
+          <h1>Internet conversations</h1>
           <span>{data.asOf ? stamp.format(data.asOf) + ' · Past 24h' : 'Waiting for posts'}</span>
           <span>
-            {community ? 'Feed samples' : data.discovery.scanned.toLocaleString() + ' posts sampled'}
+            {data.discovery.scanned.toLocaleString() + ' posts sampled'}
             <Popover>
-              {community
-                ? 'Shares compare unique sampled posts within each group. Groups describe feeds, not public opinion.'
-                : 'Discovery samples up to 3,000 posts across communities and feeds. See Settings for the mix. The timeline counts all qualifying posts in its selected range. Recent activity compares two six-hour windows within the daily total.'}
+              {'Discovery samples up to 3,000 posts across communities and feeds. See Settings for the mix. The timeline counts all qualifying posts in its selected range. Recent activity compares two six-hour windows within the daily total.'}
             </Popover>
           </span>
         </div>
         <p className="intro">
-          {community
-            ? 'Compare the share of posts each group devotes to a topic.'
-            : 'Explore the conversations drawing attention across feeds.'}
+          Explore the conversations drawing attention across feeds.
         </p>
-        {community ? (
-          <Communities data={data} trace={trace} />
-        ) : current ? (
+        {current ? (
           <div className="columns">
             <div className="brief-list">
               {briefs.map((b, i) => (
                 <button
                   key={b.group.key}
                   aria-pressed={current === b}
-                  onClick={() => select(b.group.key)}
+                  onClick={() => onSelect(b.group.key)}
                 >
                   <span>{number(i)}</span>
                   <div>
@@ -109,7 +98,7 @@ export function Briefing({
             timeline.
           </p>
         )}
-        {!community && extra.length > 0 && (
+        {extra.length > 0 && (
           <div className="elsewhere">
             <div>Elsewhere today</div>
             <div>

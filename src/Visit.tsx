@@ -55,7 +55,8 @@ export function useVisit(data: Snapshot, signals: Signal[], enabled: boolean) {
   return {items, conversations, current, blocked, baseline, ready, clear:() => setBaseline(current)}
 }
 
-export function VisitPanel({visit, openStory, explore}: {
+export function VisitPanel({visit, openStory, explore, inline}: {
+  inline?: boolean
   explore: (group:Conversation) => void
   visit: ReturnType<typeof useVisit>
   openStory: (code:string, url:string) => void
@@ -76,7 +77,7 @@ export function VisitPanel({visit, openStory, explore}: {
     current.at - baseline.at > week ? 'Showing the last seven days of available news.' :
     'Since ' + stamp.format(baseline.at) + ' on this browser.'
   return <>
-    <button className="visit-trigger" aria-haspopup="dialog" aria-label={label + ', ' + total + ' updates'}
+    <button className={inline ? "visit-trigger visit-inline" : "visit-trigger"} aria-haspopup="dialog" aria-label={label + ', ' + total + ' updates'}
       title={label} onClick={() => { choose('All'); more(8); show(true); dialog.current?.showModal() }}>
       <Newspaper size={16} aria-hidden="true"/><span>{label}</span>
       {!!total && <b>{total}</b>}

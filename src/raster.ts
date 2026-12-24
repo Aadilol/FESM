@@ -197,8 +197,11 @@ export function paint(
   rect(0, bar.top, w, 1, grid)
   for (let i = 0; i < cols; i++) {
     const v = bars[Math.round((i * (bars.length - 1)) / Math.max(1, cols - 1))] ?? 0
-    if (v < 0) continue
-    const height = Math.ceil(Math.sqrt(v / max) * (mobile ? 5 : 5))
+    if (v < 0) {
+      rect(snap(chart.left) + i * c, bottom + (i % 2 ? 2 : 0), c - 1, 2, color('ink-2'))
+      continue
+    }
+    const height = v === 0 ? 0 : Math.ceil(Math.sqrt(v / max) * 5)
     for (let j = 0; j < height; j++)
       rect(
         snap(chart.left) + i * c,

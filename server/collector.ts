@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { createStore } from './store.ts'
 
 export const cadence = 60_000
-const lifetime = 150_000
+export const lifetime = 150_000
 
 // One owner per SQLite volume. An abandoned lease expires after a hard stop.
 export function acquire(db: DatabaseSync, now = Date.now()) {
@@ -21,6 +21,7 @@ export function acquire(db: DatabaseSync, now = Date.now()) {
   const finish = db.prepare('UPDATE collector SET completed=? WHERE id=1 AND owner=?')
   const release = db.prepare('UPDATE collector SET expires=0 WHERE id=1 AND owner=?')
   return {
+    owner,
     renew(time: number) {
       if (!renew.run(time + lifetime, owner).changes) throw Error('Collector lease lost')
     },

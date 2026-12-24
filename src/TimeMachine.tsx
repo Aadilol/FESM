@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import {
   advance,
   frameAt,
+  hour,
+  snapshotAt,
   minute,
   mergeArchive,
   windowFrames,
@@ -26,6 +28,7 @@ export function localValue(t: number) {
 export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
   const visible = useVisible()
   const cache = useRef<{ hours: RangeHours; version: string | null; frames: Moment[] } | null>(null)
+  const restoreAt = useRef<number | undefined>(undefined)
   const [hours, setHours] = useState<RangeHours>(initial)
   const [frames, setFrames] = useState<Moment[]>([])
   const [first, setFirst] = useState(0)
@@ -35,10 +38,10 @@ export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const start = frames[0]?.asOf ?? 0,
-    end = frames.at(-1)?.asOf ?? 0
+  const end = frames.at(-1)?.asOf ?? 0
+  const start = end ? Math.max(0, end - hours * hour) : 0
   const index = frameAt(frames, at)
-  const moment = frames[index]
+  const moment = snapshotAt(frames, at)
   useEffect(() => {
     if (!visible && !offline) return
     if (!live && cache.current?.hours === hours) {
@@ -72,7 +75,10 @@ export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
         cache.current = { hours, version, frames }
         setFrames(items)
         setFirst(archive.first)
-        seek(items.at(-1)?.asOf ?? 0)
+        const end = items.at(-1)?.asOf ?? 0
+        const requested = restoreAt.current
+        restoreAt.current = undefined
+        seek(requested === undefined ? end : Math.min(end, Math.max(end - hours * hour, requested)))
       } catch {
         if (!controller.signal.aborted) {
           cache.current = null
@@ -118,8 +124,12 @@ export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
     if (!playing && at >= end) seek(start)
     setPlaying(!playing)
   }
-  function changeRange(h: RangeHours) {
-    if (h === hours) return
+  function changeRange(h: RangeHours, requested?: number) {
+    restoreAt.current = h === hours ? undefined : requested
+    if (h === hours) {
+      if (requested !== undefined) jump(requested)
+      return
+    }
     setPlaying(false)
     setLoading(true)
     setHours(h)

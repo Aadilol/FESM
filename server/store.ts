@@ -1,3 +1,4 @@
+import { feedFailure } from './source.ts'
 import { sourceHealth } from './source-health.ts'
 import { regional } from './regional.ts'
 import { eventHistory, eventLedger } from './event-ledger.ts'
@@ -85,12 +86,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
         throw error
       }
     } catch (error) {
-      const reason =
-        error instanceof FeedError
-          ? error.message
-          : error instanceof Error && error.name === 'TimeoutError'
-            ? 'Timed out'
-            : 'Feed unavailable'
+      const reason = error instanceof FeedError ? error.message : feedFailure(error)
       const next = Math.max(
         now + Math.min(intervals[name], 900) * 1000,
         error instanceof FeedError ? error.retryAt + 1000 : 0,

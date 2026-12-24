@@ -2,7 +2,7 @@ services:
   collector:
     build: .
     image: ${FESM_IMAGE:-fesm-collector:local}
-    command: ["node", "server/worker.ts"]
+    command: ["node", "server/managed-worker.ts"]
     init: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -72,3 +72,28 @@ test('API report aggregates latency and errors without logging request details',
   flush()
   assert.equal(report.requests, 0)
 })
+
+test('a collector outage does not turn overdue feeds into publisher failures', () => {
+  const data = { asOf: now, feeds: [primary], health: { running: false, cycle: now,
+    regional: [{...primary, name:'Example', error:'HTTP 503', group:'Regional'}] } }
+  const outage = summarizeHealth(data, now + 3600000)
+  assert.equal(outage.collector, 'Stopped')
+  assert.deepEqual(outage.overdue.map(f => f.name), ['DEV'])
+  assert.deepEqual(outage.failed.map(f => f.name), ['Example'])
+  data.health.running = true
+  assert.equal(summarizeHealth(data, now + 3600000).collector, 'Stalled')
+  data.health.cycle = 0
+  assert.equal(summarizeHealth(data).collector, 'Starting')
+  data.health.cycle = now
+  assert.equal(summarizeHealth(data).collector, 'Running')
+  assert.equal(summarizeHealth(data).label, 'Live · partial')
+  delete data.health.cycle
+  assert.equal(summarizeHealth(data).collector, 'On demand')
+})
+
+test('feed errors name blocked redirects without exposing private request details', async () => {
+  const { feedFailure } = await import('../server/source.ts')
+  assert.equal(feedFailure(Error('Unapproved source destination')), 'Redirect blocked')
+  assert.equal(feedFailure(Error('HTTP 502')), 'HTTP 502')
+  assert.equal(feedFailure(Error('https://example.com/?token=private')), 'Feed unavailable')
+})

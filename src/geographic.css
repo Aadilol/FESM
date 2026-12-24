@@ -721,3 +721,49 @@ main .restore-view{left:auto;right:var(--two)}
   .earth-scale button {padding-inline:2px}
   .earth-scale {max-width:100%;overflow-x:auto}
 }
+
+.earth-scale .zoom-readout {
+  min-width: 64px;
+  border-inline: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.earth-scale .zoom-presets {
+  position: fixed;
+  inset: auto;
+  width: 160px;
+  margin: 0;
+  padding: var(--cell);
+  border: var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+}
+.earth-scale .zoom-presets button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding-inline: var(--two);
+}
+
+main .news-panel .country-headlines {
+  list-style: none;
+  padding: 0;
+  margin: var(--cell) 0;
+}
+.country-headlines li { border-top: 1px solid var(--line); }
+main .news-panel .country-story {
+  display: grid;
+  gap: var(--cell);
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--two) var(--cell);
+  text-align: left;
+  font: 600 16px/1.35 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+}
+main .news-panel .country-story:hover { background: var(--paper); }
+main .news-panel .country-story small {
+  font: 400 12px/1.4 var(--mono);
+  color: var(--ink-2);
+  text-transform: none;
+}

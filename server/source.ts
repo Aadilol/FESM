@@ -10,6 +10,23 @@ export function publicLink(url: URL) {
     !/\.(localhost|local|internal|lan|home|arpa)$/.test(host)
 }
 
+// Only surface fixed descriptions. Network errors may contain private request details.
+export function feedFailure(error: unknown) {
+  if (!(error instanceof Error)) return 'Feed unavailable'
+  if (error.name === 'TimeoutError') return 'Timed out'
+  if (/^HTTP [0-9]{3}$/.test(error.message)) return error.message
+  switch (error.message) {
+    case 'Unapproved source destination': return 'Redirect blocked'
+    case 'Too many source redirects': return 'Too many redirects'
+    case 'Missing source destination': return 'Missing redirect address'
+    case 'Response too large': return 'Feed too large'
+    case 'Unexpected format':
+    case 'Unexpected feed format': return 'Unexpected feed format'
+    case 'No valid items': return 'No valid posts'
+    default: return 'Feed unavailable'
+  }
+}
+
 export async function sourceFetch(input: string, options: RequestInit) {
   const origin = new URL(input)
   let url = origin

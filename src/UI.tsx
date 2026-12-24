@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
-export const views = ['Globe', 'Briefing', 'Topics', 'Discover', 'Emerging', 'Compare']
+export const views = ['Globe', 'Briefing', 'Topics', 'Emerging']
 export function Button({
   level = 'secondary',
   className = '',
@@ -65,18 +65,14 @@ const guides: Record<string, string[]> = {
     'Orange marks significant activity. Drag to rotate and scroll to zoom.',
   ],
   Topics: [
-    'Larger tiles have more posts.',
-    'Stronger blues indicate faster growth.',
-    'An orange triangle means activity rose. Select a tile to explore.',
+    'Larger tiles have more posts or regional reports.',
+    'Darker blue in light mode and lighter blue in dark mode indicate growth.',
+    'Orange marks growth. Open a tile on the globe or compare feed groups.',
   ],
-  Discover: [
-    'Drift visits active regions every 20 seconds.',
-    'Blue intensity tracks activity.',
-    'Pause to read or choose another stop.',
-  ],
+
   Emerging: [
-    'Bars count posts in two-hour windows.',
-    'Orange marks strong signals on multiple feeds.',
+    'News tracks new publishers over three hours. Conversations track posts over two.',
+    'Orange marks strong growth with wider coverage.',
     'Choose a row to inspect the evidence.',
   ],
   Compare: [
