@@ -120,6 +120,7 @@ export default function Atlas() {
     [[yaw, pitch], camera] = useState([0, 0]),
     [bad, block] = useState<string[]>([]),
     [held, hold] = useState(false)
+  const [sharedFeature, setSharedFeature] = useState(() => editionLink ? new URLSearchParams(location.search).get('feature') : null)
   const [editionCount, setEditionCount] = useState<number>()
   const [sampleCount, setSampleCount] = useState<number>()
   const [lens, setLens] = useState<Lens>('Topics')
@@ -1490,7 +1491,7 @@ export default function Atlas() {
       )}
       {tab === 'Briefing' && (
         <Briefing
-          editionProps={{live, news:pulse.data.news, focusReport, onStoryCount:setEditionCount,
+          editionProps={{live, sharedFeature, onFeatureHandled: () => setSharedFeature(null), news:pulse.data.news, focusReport, onStoryCount:setEditionCount,
             recentUpdates: live && !trace && !offline && !pulse.error
               ? <VisitPanel inline visit={visit} explore={g => pick(g.anchor, g)} openStory={focusReport}/>
               : undefined,

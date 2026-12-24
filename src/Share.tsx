@@ -10,7 +10,7 @@ export function Share({ title, country, story, brief, trace, edition, extended }
   const [manual, setManual] = useState('')
   const [copied, setCopied] = useState(false)
   if (offline) return null
-  const label = edition ? 'Share edition' : story ? 'Share story' : country ? 'Share country' : trace ? 'Share trace' : 'Share brief'
+  const label = story ? 'Share story' : edition ? 'Share edition' : country ? 'Share country' : trace ? 'Share trace' : 'Share brief'
   async function share() {
     setManual('')
     const link = new URL('/', location.origin)
@@ -22,8 +22,8 @@ export function Share({ title, country, story, brief, trace, edition, extended }
       p.set('hours', String(context.hours))
       if (context.at) p.set('at', String(context.at))
     }
-    if (country) p.set('country', country)
-    if (story) p.set('story', shareId(story))
+    if (country && !edition) p.set('country', country)
+    if (story) p.set(edition ? 'feature' : 'story', shareId(story))
     if (brief) p.set('brief', shareId(brief))
     if (trace) p.set('trace', shareId(trace))
     if (country && !story) {

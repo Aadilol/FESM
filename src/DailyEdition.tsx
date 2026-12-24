@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { shareId } from './share.ts'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { composeEdition, editionName, editionSlot, readingList, type Edition, type Feature } from './edition.ts'
 import { countries } from './geography.ts'
 import type { NewsReport } from './news.ts'
@@ -7,11 +8,13 @@ import { Button, Chip, Link } from './UI.tsx'
 import { Share } from './Share.tsx'
 import { offline } from './pulse.ts'
 import { stamp } from './TimeMachine.tsx'
-import { EvolutionButton } from './EvolutionPanel.tsx'
+import { EvolutionButton, EvolutionContext } from './EvolutionPanel.tsx'
 import { Media } from './Card.tsx'
 import './daily.css'
 
 export type EditionProps = {
+  sharedFeature: string | null
+  onFeatureHandled: () => void
   live:boolean
   news?: NewsReport[]
   recentUpdates?: ReactNode
@@ -26,8 +29,8 @@ const params = new URLSearchParams(location.search)
 const initial = params.has('edition') ? Number(params.get('edition')) || -1 : 0
 const plural = (n:number, noun:string) => n+' '+(n===1 ? noun : noun==='story' ? 'stories' : noun+'s')
 
-function FeatureStory({item,at,hero,region,open}: {
-  item:Feature; at:number; hero?:boolean; region?:boolean; open?:()=>void
+function FeatureStory({item,at,hero,region,open,saved}: {
+  item:Feature; saved:boolean; at:number; hero?:boolean; region?:boolean; open?:()=>void
 }) {
   const {report:r} = item
   const [failed,fail] = useState('')
@@ -44,13 +47,13 @@ function FeatureStory({item,at,hero,region,open}: {
     </p>}
     {hero && r.image && failed !== r.image && <Media key={r.image} url={r.image} fail={()=>fail(r.image!)}/>}
     <div className="daily-controls">
-      <EvolutionButton report={r} at={at}/>
+      <EvolutionButton edition={saved ? at : undefined} report={r} at={at}/>
       {open && <Button level="tertiary" onClick={open}>On globe →</Button>}
     </div>
   </article>
 }
 
-export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCount,onConversations}:EditionProps & {at:number; onConversations: () => void}) {
+export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,recentUpdates,focusReport,onStoryCount,onConversations}:EditionProps & {at:number; onConversations: () => void}) {
   const [requested, choose] = useState(initial)
   const [extended, extend] = useState(params.get('length')==='extended')
   const [bundle, setBundle] = useState<Bundle>()
@@ -83,6 +86,19 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
     ? composeEdition(news ?? [],at) : undefined,[news,at,archive,error,requested,bundle])
   const edition = archive ? bundle?.edition ?? fallback : fallback
   const reading = useMemo(() => edition && readingList(edition, extended), [edition, extended])
+  const openStory = useContext(EvolutionContext)
+  const [missingFeature, setMissingFeature] = useState(false)
+  useEffect(() => {
+    if (!sharedFeature || !archive || !edition || edition.at !== initial) return
+    const item = readingList(edition, true).items.find(item => shareId(item.report.url) === sharedFeature)
+    onFeatureHandled()
+    if (!item) {
+      setMissingFeature(true)
+      return
+    }
+    if (!reading?.items.includes(item)) extend(true)
+    openStory(item.report, edition.at, {edition: edition.at})
+  }, [sharedFeature, archive, edition, reading, openStory, onFeatureHandled])
   const storyCount = reading?.items.length
   useEffect(() => {
     onStoryCount?.(storyCount)
@@ -90,6 +106,7 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
   }, [onStoryCount, storyCount])
   const change = (value: number) => {
     if (value === requested) return
+    setMissingFeature(false)
     setBundle(undefined)
     choose(value)
     filter('All')
@@ -111,7 +128,7 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
   const isLatest = archive && !requested
   const canFocus = isLatest && news?.some(r=>r.url===lead.report.url)
   const saved = archive && !!bundle?.edition
-  const story = (item:Feature) => <FeatureStory key={item.report.url} item={item} at={edition.at}/>
+  const story = (item:Feature) => <FeatureStory saved={saved} key={item.report.url} item={item} at={edition.at}/>
   return <div className="daily">
     <div className="daily-head">
       <h1>Daily briefing</h1>
@@ -131,9 +148,10 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
         <Button level="tertiary" onClick={onConversations}>Internet conversations →</Button>
       </div>
     </div>
+    {missingFeature && <p role="status">The shared story is unavailable. Showing its edition.</p>}
     <div className="daily-front">
       <div className="daily-lead">
-        <FeatureStory item={lead} hero at={edition.at} open={canFocus ? ()=>focusReport(lead.report.code,lead.report.url) : undefined}/>
+        <FeatureStory saved={saved} item={lead} hero at={edition.at} open={canFocus ? ()=>focusReport(lead.report.code,lead.report.url) : undefined}/>
         {isLatest && recentUpdates && <div className="daily-updates">{recentUpdates}</div>}
       </div>
       <div className="daily-side">
@@ -149,7 +167,7 @@ export function DailyEdition({at,live,news,recentUpdates,focusReport,onStoryCoun
       <h2>Around the world</h2>
       <div className="daily-controls">{['All',...regional.map(i=>i.region)].map(r=>
         <Chip key={r} aria-pressed={active===r} onClick={()=>filter(r)}>{r}</Chip>)}</div>
-      <div className="daily-grid">{visible.map(i=><FeatureStory key={i.report.url} item={i} at={edition.at} region/>)}</div>
+      <div className="daily-grid">{visible.map(i=><FeatureStory saved={saved} key={i.report.url} item={i} at={edition.at} region/>)}</div>
     </section>}
     {!!finds.length && !!updates.length && <section><h2>Worth discovering</h2><div className="daily-grid">{finds.map(story)}</div></section>}
     <Button onClick={() => extend(!extended)}>{extended ? 'Show fewer stories' : 'Show more stories'}</Button>

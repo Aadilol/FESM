@@ -11,6 +11,7 @@ import { Media } from './Card.tsx'
 import './evolution.css'
 
 export type StoryOptions = {
+  edition?: number
   story?: EventStory
   onCountry?: () => void
   onPin?: (pinned: boolean) => void
@@ -21,10 +22,10 @@ export const EvolutionContext = createContext<(report: NewsReport, at?: number, 
 const country = (code:string) => countries.find(c => c.code === code)?.name ?? code
 const count = (n:number, noun:string) => n + ' ' + noun + (n === 1 ? '' : 's')
 
-export function EvolutionButton({report, before, at}: {report:NewsReport; before?:()=>void; at?:number}) {
+export function EvolutionButton({report, before, at, edition}: {report:NewsReport; edition?:number; before?:()=>void; at?:number}) {
   const open = useContext(EvolutionContext)
   return <Button className="evolution-open" aria-haspopup="dialog"
-    onClick={() => {before?.(); open(report, at)}}>Story details</Button>
+    onClick={() => {before?.(); open(report, at, {edition})}}>Story details</Button>
 }
 
 type Props = StoryOptions & {
@@ -36,7 +37,7 @@ type Props = StoryOptions & {
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report, at, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
+export function EvolutionPanel({report, at, edition, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<'Overview' | 'Timeline' | 'Coverage'>('Overview')
   const [broken, failImage] = useState(false)
@@ -69,7 +70,7 @@ export function EvolutionPanel({report, at, close, rewind, frameFor, story, trac
         {report.context && <p>{report.context}</p>}
         <div className="story-detail-actions">
           <Link className="action primary" href={report.url}>Read original article ↗</Link>
-          <Share title={report.title} country={report.code} story={report.url} />
+          <Share edition={edition} title={report.title} country={report.code} story={report.url} />
           {onCountry && <Button level="tertiary" onClick={() => { closePanel(); onCountry() }}>Explore country →</Button>}
           {onPin && <Button level="tertiary" aria-pressed={isPinned} onClick={() => {
             onPin(!isPinned)
