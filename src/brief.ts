@@ -73,10 +73,10 @@ export function analyze(group: Conversation, asOf: number) {
 
 export function digest(data: Snapshot, key?: string) {
   const all = data.discovery.groups.map((g) => analyze(g, data.asOf)).filter((x) => !!x)
-  const queue = all.filter((b) => b.group.key === key)
-  const rest = all.filter((b) => b.group.key !== key)
+  const queue: typeof all = []
+  const rest = [...all]
   const mix = new Map(all.map((b) => [b, new Set(b.feeds.map((f) => sections[f]))]))
-  while (queue.length < 5 && rest.length) {
+  while (queue.length < 10 && rest.length) {
     const rank = (b: (typeof all)[number]) =>
       b.score -
       queue.filter((q) => q.posts[0].source === b.posts[0].source).length * 3 -
@@ -86,5 +86,7 @@ export function digest(data: Snapshot, key?: string) {
     rest.sort((a, b) => rank(b) - rank(a))
     queue.push(rest.shift()!)
   }
+  const requested = rest.find(item => item.group.key === key)
+  if (requested) queue[queue.length - 1] = requested
   return queue
 }

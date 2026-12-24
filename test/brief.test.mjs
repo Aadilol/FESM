@@ -52,12 +52,14 @@ test('new phrases require multiple publishers and fresh vocabulary', () => {
   assert.equal(b.angle.refs.length, 2)
   assert.equal(b.prior.length, 3)
 })
-test('digest limits the daily selection but can prioritize a requested conversation', () => {
-  const groups = Array.from({ length: 8 }, (_, key) => ({ key: String(key), stories, anchor: key }))
-  const list = digest({ asOf: now, discovery: { groups } }, '7')
-  assert.equal(list.length, 5)
-  assert.equal(list[0].group.key, '7')
-  assert.equal(new Set(list.map((b) => b.group.key)).size, 5)
+test('digest ranks up to ten, preserves selection order and includes external requests', () => {
+  const groups = Array.from({ length: 12 }, (_, key) => ({ key: String(key), stories, anchor: key }))
+  const sample = {asOf:now, discovery:{groups}}
+  const keys = key => digest(sample,key).map(b=>b.group.key)
+  assert.equal(new Set(keys()).size,10)
+  assert.deepEqual(keys('7'),keys())
+  assert.equal(keys('11').at(-1),'11')
+  assert.equal(digest({asOf:now, discovery:{groups:groups.slice(0,3)}}).length,3)
 })
 test('RSS descriptions retain a short attributed sentence and reject unknown thumbnail hosts', () => {
   const item =
