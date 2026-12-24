@@ -52,6 +52,29 @@ export function flatRow(v:number,pitch:number) {
   for (let i=0;i<5;i++) t -= (ordinate(t)-y)/derivative(t)
   return {lat:Math.asin(clamp(Math.sin(t)/m,-1,1)), width:breadth(t)}
 }
+// Unfold a latitude row on the same screen grid as both endpoint projections.
+// Scale above/below the focus independently so the central point never drifts.
+export function unfoldingRow(v:number, pitch:number, mix:number) {
+  const edge = (pole + Math.sign(v)*ordinate(theta(pitch))) * unit
+  const y = v / (1 + (edge - 1)*mix)
+  if (Math.abs(y) > 1) return
+  const flat = flatRow(y*edge, pitch)
+  if (!flat) return
+  const span = Math.sqrt(1-y*y)
+  const width = span + (flat.width-span)*mix
+  const sin = Math.sin(pitch), cos = Math.cos(pitch)
+  return {
+    width,
+    sample(u:number, yaw:number) {
+      const fraction = u / width
+      const x = fraction*span
+      const z = Math.sqrt(Math.max(0, span*span - x*x))
+      const lon = Math.atan2(x, y*sin + z*cos)
+      const lat = Math.asin(clamp(z*sin-y*cos,-1,1))
+      return landAt(lon + (fraction*Math.PI-lon)*mix - yaw, lat + (flat.lat-lat)*mix)
+    }
+  }
+}
 export function landAt(lon:number,lat:number) {
   return grid[
     Math.min(height - 1, Math.floor(height / 2 - (lat * land.resolution) / rad)) * width +
