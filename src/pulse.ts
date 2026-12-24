@@ -80,6 +80,7 @@ export function usePulse(paused: boolean) {
     data,
     error,
     ready,
+    loaded,
     refresh: () => {
       setLoaded(false)
       setAttempt((v) => v + 1)

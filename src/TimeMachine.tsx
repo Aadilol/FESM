@@ -119,8 +119,9 @@ export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
     setPlaying(false)
     seek(Math.min(end, Math.max(start, t)))
   }
+  const canPlay = !loading && !error && frames.length >= 2 && start < end
   function toggle() {
-    if (loading || error || start >= end) return
+    if (!canPlay) return
     if (!playing && at >= end) seek(start)
     setPlaying(!playing)
   }
@@ -131,12 +132,18 @@ export function useTimeMachine(live: boolean, initial: RangeHours = 24) {
       return
     }
     setPlaying(false)
+    // Never show the old archive under a new range during a slow or failed request.
+    cache.current = null
+    setFrames([])
+    setFirst(0)
+    seek(0)
     setLoading(true)
     setHours(h)
   }
   return {
     hours,
     changeRange,
+    canPlay,
     playing,
     toggle,
     pause: () => setPlaying(false),

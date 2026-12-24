@@ -37,7 +37,7 @@ export function Timeline({m, count, live, setLive, expanded, expand, chartLabel}
     m.jump(t)
   }
 
-  return <footer role="region" aria-label="Time Machine" className={'time-machine' + (expanded ? ' expanded' : '')}>
+  return <footer role="group" aria-label="Time Machine" className={'time-machine' + (expanded ? ' expanded' : '')}>
     <div className="time-count">
       <button className="expand" onClick={expand} aria-label={expanded ? 'Collapse Time Machine' : 'Expand Time Machine'}
         aria-expanded={expanded}>{expanded ? '−' : '+'}</button>
@@ -55,7 +55,7 @@ export function Timeline({m, count, live, setLive, expanded, expand, chartLabel}
         </Chip>)}
     </div>
     <div className="time-playback">
-      <button className="play" disabled={!usable || m.frames.length < 2}
+      <button className="play" disabled={!m.canPlay}
         aria-label={m.playing ? 'Pause replay' : 'Play history'}
         onClick={() => { setLive(false); m.toggle() }}>
         {m.playing ? 'Ⅱ' : '▶'}

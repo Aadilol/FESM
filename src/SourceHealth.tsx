@@ -21,7 +21,7 @@ export function SourceHealth({ data, error, refresh }: {
       Number(issues.includes(b)) - Number(issues.includes(a)) || a.name.localeCompare(b.name))
   const cycle = data.health?.cycle
   const note = offline ? 'Saved snapshot. Counts reflect the time it was saved.'
-    : error ? 'Connection lost. These are the last known feed results.'
+    : error ? (data.asOf ? 'Connection lost. These are the last known feed results.' : 'No feed results yet. Check your connection and refresh.')
     : delayed ? 'Collection is interrupted. Overdue feeds missed a scheduled check. Only failed feeds returned an error on their last attempt.'
     : collector === 'Starting' ? 'Waiting for the first collection cycle.'
     : label === 'Delayed' ? 'No recent successful fetches. Check feed errors and schedules below.'

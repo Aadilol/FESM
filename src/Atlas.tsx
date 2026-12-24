@@ -657,11 +657,11 @@ export default function Atlas() {
       ) {
         e.preventDefault()
         if (live && !directory) pause(!paused)
-        else if (live) {
+        else if (live && m.canPlay) {
           setLive(false)
           expand(true)
           m.toggle()
-        } else m.toggle()
+        } else if (!live) m.toggle()
       }
     }
     window.addEventListener('keydown', key)
@@ -990,7 +990,7 @@ export default function Atlas() {
               ? 'History'
               : offline
                 ? 'Snapshot'
-                : pulse.error ? 'Cached' : sourceLabel}
+                : pulse.error ? (pulse.data.asOf ? 'Cached' : 'Offline') : sourceLabel}
           </button>
           {!live && (
             <Button
@@ -1041,7 +1041,7 @@ export default function Atlas() {
           <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={focusReport}/>}
         <Help view={geographic ? 'News' : tab === 'Topics' && lens === 'Compare' ? 'Compare' : tab} />
       </div>
-      {!pulse.ready && !pulse.error && !offline && (
+      {live && !pulse.loaded && !pulse.ready && !pulse.error && !offline && (
         <div className="tip" role="status">
           <span className="loading">
             Loading posts <b />
@@ -1050,12 +1050,12 @@ export default function Atlas() {
           </span>
         </div>
       )}
-      {pulse.error && !active.length && (
-        <div className="tourbox">
+      {live && !pulse.data.asOf && pulse.error && (
+        <div className="tourbox" role="alert">
           Couldn’t load posts. <Button onClick={pulse.refresh}>Retry</Button>
         </div>
       )}
-      {intro && tab === 'Globe' && live && !trace && !settings && !search && !notice && (
+      {intro && tab === 'Globe' && live && !!pulse.data.asOf && !trace && !settings && !search && !notice && (
         <aside className="welcome" aria-labelledby="welcome-title">
           <h2 id="welcome-title">Explore FESM</h2>
           <p>{geographic
@@ -1374,7 +1374,7 @@ export default function Atlas() {
                 </div>
               )
             })}
-          {!cards.length && pulse.ready && (
+          {!cards.length && (pulse.ready || pulse.loaded) && (
             <div className="tip">Not enough posts for this view. Try another time or choose Topics.</div>
           )}
           <section
