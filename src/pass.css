@@ -1771,11 +1771,14 @@ main .map-mode .explore-conversations {
   white-space: nowrap;
   background: var(--paper);
 }
-main .daily-options .edition-options[open] {
+main .daily-options .edition-options::details-content {
+  transition: none;
+}
+main .daily-options .edition-options {
   display: flex;
   align-items: center;
-  gap: var(--cell);
 }
+main .daily-options .edition-options[open] { gap: var(--cell); }
 main .daily-options .edition-options-body { padding: 0; }
 main .daily-options .edition-options-body select { min-width: 0; width: min(200px, 44vw); }
 main .daily-head { min-height: 96px; }
