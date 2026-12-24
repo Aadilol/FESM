@@ -152,8 +152,12 @@ export default function Atlas() {
   const [picker, setPicker] = useState(false)
   const [trace, setTrace] = useState<Session>()
   const visiblePage = useVisible()
+  const [reportHours, setReportHours] = useState<(typeof ranges)[number]>(incoming?.hours ?? 24)
+  const fixedWindow = tab === 'Briefing' ? (briefKey === undefined ? '24h edition' : '24h sample')
+    : tab === 'Emerging' ? 'News 3h · Posts 2h'
+    : tab === 'Topics' && lens === 'Compare' ? '24h sample' : undefined
   const pulse = usePulse(!!trace),
-    m = useTimeMachine(live && !trace, incoming?.hours),
+    m = useTimeMachine(live && !trace, incoming?.depth ?? (incoming?.at ? 168 : 24)),
     data = live ? pulse.data : (m.moment ?? emptySnapshot)
   const awaitingPulse = live && !pulse.data.asOf && !offline
   const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
@@ -164,9 +168,9 @@ export default function Atlas() {
   const allNews = useMemo(
     () =>
       geographic
-        ? newsByCountry(pulse.data.news ?? [], asOf, m.hours, section, localOnly, highOnly, crossOnly)
+        ? newsByCountry(pulse.data.news ?? [], asOf, reportHours, section, localOnly, highOnly, crossOnly)
         : undefined,
-    [geographic, pulse.data.news, asOf, m.hours, section, localOnly, highOnly, crossOnly],
+    [geographic, pulse.data.news, asOf, reportHours, section, localOnly, highOnly, crossOnly],
   )
   const news = useMemo(()=>allNews && regional(allNews,area),[allNews,area])
   const publishers = useMemo(()=>pulse.data.health?.regional && localPublishers(pulse.data.health.regional),[pulse.data.health])
@@ -370,7 +374,7 @@ export default function Atlas() {
       : focus
         ? pool.filter((e) => e.item === current)
         : pool.filter((e) => visible.has(e.item.id))
-    const entries = choose(choices, page, mobile || focus ? 3 : cardRows * 2, asOf)
+    const entries = choose(choices.filter(({post}) => post.published <= asOf && asOf - post.published < reportHours * hour), page, mobile || focus ? 3 : cardRows * 2, asOf)
     if (focus || mobile) return entries
     // Assign the leftmost topics to the left rail and keep each rail in latitude order.
     entries.sort((a, b) => points[a.item.id].x - points[b.item.id].x)
@@ -378,7 +382,7 @@ export default function Atlas() {
     const left = entries.splice(0, Math.ceil(entries.length / 2)).sort(byY)
     entries.sort(byY)
     return left.flatMap((entry, i) => (entries[i] ? [entry, entries[i]] : [entry]))
-  }, [geographic, directory, pool, page, current, group, target, mobile, focus, cardRows, visibleIds, asOf])
+  }, [reportHours, geographic, directory, pool, page, current, group, target, mobile, focus, cardRows, visibleIds, asOf])
   const shownStory = Math.min(storyIndex, Math.max(0, cards.length - 1))
   function moveStory(index: number) {
     const rail = deck.current
@@ -445,7 +449,7 @@ export default function Atlas() {
     if (time) {
       setLive(false)
       m.jump(time)
-    } else m.changeRange(168)
+    } else setReportHours(168)
   }
   function openSearchResult(target: SearchResult['destination']) {
     if (target.kind === 'topic') return pick(target.id)
@@ -468,7 +472,7 @@ export default function Atlas() {
     hideView(false)
     if (target.kind === 'country' || target.kind === 'city') {
       const report = target.kind === 'city' ? target.report : undefined
-      if (live && m.hours !== 168) m.changeRange(168)
+      if (live) setReportHours(168)
       const id = target.kind === 'country' ? target.id : countries.findIndex(c => c.code === target.report.code)
       if (!pulse.data.news?.some(item => item.code === countries[id]?.code && item.seen <= asOf))
         notify('No monitored reports for this place in the available coverage.')
@@ -477,7 +481,7 @@ export default function Atlas() {
   }
 
   const navigation = { tab, earthMode, selected, target, country, city, area, section, flat,
-    highOnly, crossOnly, localOnly, headline, lens, briefKey, live, at: m.at, hours: m.hours,
+    highOnly, crossOnly, localOnly, headline, lens, briefKey, live, at: m.at, depth: m.hours, hours: reportHours,
     folded, viewHidden, collapsed, expanded }
   const navigationKey = JSON.stringify([tab, tab === 'Globe' && [earthMode, selected, target?.key, country,
     city?.name, area?.name, section, flat, headline], tab === 'Topics' && lens, tab === 'Briefing' && briefKey])
@@ -509,7 +513,8 @@ export default function Atlas() {
     preview(-1)
     hold(false)
     m.pause()
-    m.changeRange(state.hours, state.live ? undefined : state.at)
+    setReportHours(state.hours)
+    m.changeRange(state.depth, state.live ? undefined : state.at)
     setLive(state.live)
   })
   function scale(f: number) {
@@ -635,11 +640,12 @@ export default function Atlas() {
         return
       }
       if (e.key === '[' || e.key === ']') {
-        m.pause()
-        m.changeRange(
-          ranges[clamp(ranges.findIndex((v) => v === m.hours) + (e.key === '[' ? -1 : 1), 0, 3)],
-          live ? undefined : m.at,
-        )
+        const currentRange = fixedWindow ? m.hours : reportHours
+        const next = ranges[clamp(ranges.indexOf(currentRange as typeof reportHours) + (e.key === '[' ? -1 : 1), 0, 3)]
+        if (fixedWindow) {
+          expand(true)
+          m.changeRange(next, live ? undefined : m.at)
+        } else setReportHours(next)
         return
       }
       if (!e.repeat && e.key.toLowerCase() === 't') {
@@ -785,16 +791,16 @@ export default function Atlas() {
   const ranged = active
     .map((t) => ({
       ...t,
-      count: m.hours >= 168 ? t.count : t.history.slice(-m.hours).reduce((a, b) => a + b, 0),
+      count: reportHours >= 168 ? t.count : t.history.slice(-reportHours).reduce((a, b) => a + b, 0),
     }))
     .filter((t) => t.count)
     .sort((a, b) => b.count - a.count)
-  const period = m.hours === 168 ? '7d' : m.hours + 'h'
+  const period = reportHours === 168 ? '7d' : reportHours + 'h'
   const mappedTotal = useMemo(() => {
     if (tab !== 'Topics' || (lens !== 'Countries' && lens !== 'Categories')) return undefined
-    return newsTiles(pulse.data.news ?? [], asOf, m.hours, lens === 'Countries')
+    return newsTiles(pulse.data.news ?? [], asOf, reportHours, lens === 'Countries')
       .reduce((total, tile) => total + tile.count, 0)
-  }, [tab, lens, pulse.data.news, asOf, m.hours])
+  }, [tab, lens, pulse.data.news, asOf, reportHours])
   const geographicTotal = useMemo(() => {
     if (!geographic) return undefined
     const events = activeCountry >= 0 ? news?.get(activeCountry) ?? [] : [...(news?.values() ?? [])].flat()
@@ -816,7 +822,7 @@ export default function Atlas() {
     timelineCount = { value: signals.length + newsSignals.length, unit: 'signal', period: 'scan' }
   } else if (tab === 'Globe' && target) {
     timelineCount = { value: group?.stories.filter(post => post.published <= asOf &&
-      asOf - post.published < m.hours * hour).length ?? 0, unit: 'matching post' }
+      asOf - post.published < reportHours * hour).length ?? 0, unit: 'matching post' }
   } else if (tab === 'Globe' && focus) {
     timelineCount = { value: ranged.find(topic => topic.id === selected)?.count ?? 0, unit: 'topic post', period }
   }
@@ -847,7 +853,7 @@ export default function Atlas() {
   })
 
   return (
-    <ShareContext.Provider value={{ hours: m.hours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
+    <ShareContext.Provider value={{ depth: m.hours, hours: reportHours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
     <EvolutionContext.Provider value={(report, cutoff, options) => {
       m.pause()
       const at = cutoff ?? asOf
@@ -1137,7 +1143,7 @@ export default function Atlas() {
               setCountry(id)
               setHeadline(url)
             }}
-            hours={m.hours}
+            hours={reportHours}
             news={news}
             asOf={asOf}
             crossOnly={crossOnly}
@@ -1340,7 +1346,7 @@ export default function Atlas() {
                 <>
                   <p>
                     {ranged.find((t) => t.id === current.id)?.count ?? 0} posts ·{' '}
-                    {m.hours === 168 ? '7D' : m.hours + 'H'}{' '}
+                    {reportHours === 168 ? '7D' : reportHours + 'H'}{' '}
                     {growth(current) > 0 && (
                       <>
                         <i>▲</i> Rising
@@ -1526,7 +1532,7 @@ export default function Atlas() {
       {tab === 'Topics' && (
         <TopicExplorer
           lens={lens} change={setLens} onSampleCount={setSampleCount} data={data} reports={pulse.data.news}
-          hours={m.hours} cell={c} dark={dark} trace={openTrace}
+          hours={reportHours} cell={c} dark={dark} trace={openTrace}
           explore={id => pick(id)}
           geographic={(countryId, category) => {
             changeTab('Globe')
@@ -1558,7 +1564,7 @@ export default function Atlas() {
         />
       )}
       <Timeline
-        m={m}
+        m={m} reportHours={reportHours} setReportHours={setReportHours} fixedWindow={fixedWindow}
         count={awaitingPulse ? {unit: 'post'} : timelineCount}
         chartLabel={tab === 'Globe' && target ? 'Matching posts · per hour' :
           tab === 'Globe' && focus ? 'Topic posts · per hour' : 'Archive activity · posts per hour'}
@@ -1622,7 +1628,7 @@ export default function Atlas() {
           if (!r) return
           const frame = m.frames.find(f => f.asOf >= point.observed && f.asOf <= evolution.at)
           if (frame && frame.asOf - point.observed <= 30 * 60000 &&
-              frame.asOf - r.published <= m.hours * 3600000) return frame.asOf
+              frame.asOf - r.published <= reportHours * 3600000) return frame.asOf
         }}
         rewind={(point,time) => {
           const r = eventReports.get(point.url)

@@ -47,7 +47,7 @@ export function Settings({dark, setDark, paused, setPaused, particles, setPartic
         <dl className="shortcut-list">
           <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Switch views</dd>
           <dt><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>K</kbd></dt><dd>Search</dd>
-          <dt><kbd>[</kbd> and <kbd>]</kbd></dt><dd>Change the time range</dd>
+          <dt><kbd>[</kbd> and <kbd>]</kbd></dt><dd>Change reporting range, or replay depth on fixed-window views</dd>
           <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
           <dt><kbd>+</kbd> and <kbd>−</kbd></dt><dd>Zoom</dd>
           <dt><kbd>T</kbd></dt><dd>Trace a conversation</dd>

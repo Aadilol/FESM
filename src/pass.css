@@ -1735,3 +1735,23 @@ main .story-navigation button[aria-disabled=true] { color: var(--ink-2); cursor:
   .chart input[type=range]::-moz-range-thumb { background: Highlight; }
   main .growth-key b, main .gap-key i { border-color: CanvasText; }
 }
+
+.time-machine .ranges > span { margin-right: var(--two); align-self: center; }
+.time-machine .fixed-window { text-align: right; max-width: 40vw; }
+main .time-machine .time-options { width: auto; white-space: nowrap; padding-inline: var(--cell); }
+@media (max-width: 800px), (max-height: 500px) {
+  .time-machine .ranges > span { display: none; }
+  .time-machine .fixed-window { max-width: 35vw; }
+}
+
+@media (max-width: 800px), (max-height: 500px) {
+  main footer.time-machine.expanded .time-count strong { display: block; }
+  main footer.time-machine.expanded .time-count small { display: none; }
+  main footer.time-machine .axis span:last-child { margin-right: 0; }
+}
+@media (max-width: 420px) {
+  main footer.time-machine .axis span:nth-child(3) { display: none; }
+}
+@media (max-width: 360px) {
+  main footer.time-machine .axis span:nth-child(2) { display: none; }
+}

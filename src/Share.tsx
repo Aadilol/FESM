@@ -2,7 +2,7 @@ import { createContext, useContext, useState } from 'react'
 import { shareId } from './share.ts'
 import { offline } from './pulse.ts'
 
-export const ShareContext = createContext({ hours: 24, at: 0, section: 'All news', local: false, high: false, cross: false })
+export const ShareContext = createContext({ depth: 24, hours: 24, at: 0, section: 'All news', local: false, high: false, cross: false })
 
 type Props = { title: string; country?: string; story?: string; brief?: string; trace?: string; edition?: number; extended?: boolean }
 export function Share({ title, country, story, brief, trace, edition, extended }: Props) {
@@ -20,7 +20,10 @@ export function Share({ title, country, story, brief, trace, edition, extended }
       if (extended) p.set('length','extended')
     } else {
       p.set('hours', String(context.hours))
-      if (context.at) p.set('at', String(context.at))
+      if (context.at) {
+        p.set('at', String(context.at))
+        p.set('depth', String(context.depth))
+      }
     }
     if (country && !edition) p.set('country', country)
     if (story) p.set(edition ? 'feature' : 'story', shareId(story))

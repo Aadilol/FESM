@@ -5,8 +5,11 @@ import { historyGap, minute } from './history.ts'
 
 export type TimelineCount = { value?: number; unit: string; period?: string }
 
-export function Timeline({m, count, live, setLive, expanded, expand, chartLabel}: {
+export function Timeline({m, reportHours, setReportHours, fixedWindow, count, live, setLive, expanded, expand, chartLabel}: {
   m: ReturnType<typeof useTimeMachine>
+  reportHours: number
+  setReportHours: (hours: 1 | 6 | 24 | 168) => void
+  fixedWindow?: string
   count: TimelineCount
   live: boolean
   setLive: (v: boolean) => void
@@ -20,7 +23,7 @@ export function Timeline({m, count, live, setLive, expanded, expand, chartLabel}
   const gap = !live && (!time || m.at - time > historyGap)
   const usable = m.frames.length > 0 && !m.loading && !m.error
   const selected = m.at ? stamp.format(m.at) : ''
-  const windowLabel = m.hours === 168 ? '7d' : m.hours + 'h'
+  const windowLabel = reportHours === 168 ? '7d' : reportHours + 'h'
   const unit = count.value === 1 ? count.unit : count.unit === 'story' ? 'stories' : count.unit + 's'
   const countLabel = count.value === undefined || (!live && !time)
     ? (m.loading ? 'Loading history' : 'Count unavailable')
@@ -47,13 +50,14 @@ export function Timeline({m, count, live, setLive, expanded, expand, chartLabel}
         {!expanded && !live && <small className="time-compact-state">{gap ? 'Snapshot gap' : selected}</small>}
       </div>
     </div>
-    <div className="ranges" role="group" aria-label="Time range">
+    {fixedWindow ? <span className="fixed-window">{fixedWindow}</span> : <div className="ranges" role="group" aria-label="Reporting timeframe">
+      <span>Reporting</span>
       {([1, 6, 24, 168] as const).map((hours, index) =>
-        <Chip key={hours} aria-pressed={m.hours === hours}
-          onClick={() => { m.pause(); m.changeRange(hours, live ? undefined : m.at) }}>
+        <Chip key={hours} aria-pressed={reportHours === hours}
+          onClick={() => setReportHours(hours)}>
           {['1h', '6h', '24h', '7d'][index]}
         </Chip>)}
-    </div>
+    </div>}
     <div className="time-playback">
       <button className="play" disabled={!m.canPlay}
         aria-label={m.playing ? 'Pause replay' : 'Play history'}
@@ -81,8 +85,13 @@ export function Timeline({m, count, live, setLive, expanded, expand, chartLabel}
           }}
           onChange={event => jump(m.start + Number(event.target.value))}/>
       </div>
-      <button className="time-options" aria-label="Replay options" popoverTarget={options}>Options</button>
+      <button className="time-options" aria-label="Replay options" popoverTarget={options}>Replay {m.hours === 168 ? '7d' : m.hours + 'h'}</button>
       <div id={options} className="replay-options" popover="auto">
+        <label>Replay depth
+          <select value={m.hours} onChange={event => m.changeRange(Number(event.target.value) as typeof m.hours, live ? undefined : m.at)}>
+            {[1,6,24,168].map(hours => <option key={hours} value={hours}>{hours === 168 ? '7 days' : hours === 1 ? '1 hour' : hours + ' hours'}</option>)}
+          </select>
+        </label>
         <label>Jump to date and time
           <input type="datetime-local" min={localValue(m.start)} max={localValue(m.end)}
             disabled={!usable} value={m.at ? localValue(m.at) : ''}
