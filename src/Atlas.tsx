@@ -860,6 +860,7 @@ export default function Atlas() {
       const story = options?.story ?? newsByCountry(pulse.data.news ?? [], at, 168, 'All news')
         .get(countries.findIndex(c => c.code === report.code))
         ?.find(item => item.reports.some(candidate => reportKey(candidate.url) === reportKey(report.url)))
+      if (live && !offline && !options?.resume && report.eventId) visit.openedEvent(report.eventId, at)
       showEvolution({ ...options, story, report, at })
     }}>
     <main
@@ -1617,7 +1618,7 @@ export default function Atlas() {
         onToggle={() => { setPicker(!picker); filter('') }}
         onClose={() => { setPicker(false); setSearch(false) }}
         onOpen={openSearchResult} onTrace={openTrace} />}
-      {evolution && <EvolutionPanel key={evolution.report.url + evolution.at} {...evolution}
+      {evolution && <EvolutionPanel onResumed={visit.openedEvent} key={evolution.report.url + evolution.at} {...evolution}
         trace={relatedConversation ? () => openTrace(relatedConversation) : undefined}
         narrative={relatedConversation && <Narrative
           posts={relatedConversation.stories.filter(post => post.published <= evolution.at)} asOf={evolution.at}/>}

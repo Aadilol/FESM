@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { preference, remember } from './preferences.ts'
+import { readEvents, recordOpen, recentStories } from './recent.ts'
+import { EvolutionContext } from './EvolutionPanel.tsx'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Newspaper } from 'lucide-react'
 import { countries } from './geography.ts'
 import { activity, checkpoint, changesSince, conversationChanges, week, type Visit } from './visit.ts'
@@ -19,6 +22,23 @@ function previous(): Visit | undefined {
 }
 
 export function useVisit(data: Snapshot, signals: Signal[], enabled: boolean) {
+  const storage = 'fesm-recent-events'
+  const [reads, setReads] = useState(() => readEvents(preference(storage), Date.now()))
+  useEffect(() => {
+    const raw = preference(storage)
+    if (raw !== null) {
+      const kept = readEvents(raw, Date.now())
+      if (JSON.stringify(kept) !== raw) remember(storage, JSON.stringify(kept))
+    }
+  }, [])
+  const recent = useMemo(() => recentStories(reads, data.news ?? [], data.asOf), [reads, data])
+  function saveReads(next: typeof reads) {
+    remember(storage, JSON.stringify(next))
+    setReads(next)
+  }
+  function openedEvent(id:string, through:number) {
+    saveReads(recordOpen(reads, id, through))
+  }
   const [baseline, setBaseline] = useState(previous)
   const [blocked, setBlocked] = useState(false)
   const current = useMemo(() => {
@@ -52,7 +72,7 @@ export function useVisit(data: Snapshot, signals: Signal[], enabled: boolean) {
     ? changesSince(data.news ?? [],baseline,current.at) : [], [baseline,current,ready,enabled,data])
   const conversations = useMemo(() => baseline && current && ready
     ? conversationChanges(data.discovery.groups, baseline, current) : [], [baseline,current,ready,data])
-  return {items, conversations, current, blocked, baseline, ready, clear:() => setBaseline(current)}
+  return {recent, openedEvent, clearReads: () => saveReads([]), items, conversations, current, blocked, baseline, ready, clear:() => setBaseline(current)}
 }
 
 export function VisitPanel({visit, openStory, explore, inline}: {
@@ -76,7 +96,20 @@ export function VisitPanel({visit, openStory, explore, inline}: {
     !baseline ? 'Your first visit is saved. Come back later to see which stories changed.' :
     current.at - baseline.at > week ? 'Showing the last seven days of available news.' :
     'Since ' + stamp.format(baseline.at) + ' on this browser.'
-  const preview = items.slice(0, 3)
+  const openDetails = useContext(EvolutionContext)
+  const resume = (compact:boolean) => !!visit.recent.length && <section className="visit-preview recent-stories">
+    <h2>Continue reading</h2>
+    {visit.recent.slice(0, compact ? 3 : 10).map(({report, fresh}) =>
+      <button key={report.eventId} onClick={() => {
+        dialog.current?.close()
+        openDetails(report, undefined, {resume:true})
+      }}>
+        <small>{fresh ? fresh + (fresh === 1 ? ' new report' : ' new reports') : 'Latest report'} · {stamp.format(report.published)}</small>
+        <strong>{report.title} →</strong>
+      </button>)}
+    {!compact && <Button level="tertiary" onClick={visit.clearReads}>Clear reading history</Button>}
+  </section>
+  const preview = items.filter(item => !visit.recent.slice(0,3).some(row => row.report.eventId === item.id)).slice(0, 3)
   const changes = conversations.slice(0, 3 - preview.length)
   return <>
     {inline && <section className="visit-preview" aria-label={label}>
@@ -91,9 +124,10 @@ export function VisitPanel({visit, openStory, explore, inline}: {
         <strong>{group.name} →</strong>
       </button>)}
     </section>}
+    {inline && resume(true)}
     <button className={inline ? "visit-trigger visit-inline" : "visit-trigger"} aria-haspopup="dialog" aria-label={inline ? undefined : label + ', ' + total + ' updates'}
       title={label} onClick={() => { choose('All'); more(8); show(true); dialog.current?.showModal() }}>
-      <Newspaper size={16} aria-hidden="true"/><span>{inline ? total ? 'View all updates' : 'How updates work' : label}</span>
+      <Newspaper size={16} aria-hidden="true"/><span>{inline ? visit.recent.length ? 'All updates and reading history' : total ? 'View all updates' : 'How updates work' : label}</span>
       {!!total && <b>{total}</b>}
     </button>
     <dialog className="visit-sheet" ref={dialog} aria-labelledby="visit-heading" onClose={() => show(false)}
@@ -104,6 +138,7 @@ export function VisitPanel({visit, openStory, explore, inline}: {
           <Button level="tertiary" onClick={() => dialog.current?.close()}>Close</Button>
         </div>
         <p>{intro}</p>
+        {resume(false)}
         {current && baseline && current.at - current.through > 3600000 &&
           <p>Latest regional report seen {stamp.format(current.through)}. Newer coverage may be missing.</p>}
         {current && ready && baseline && !blocked && !total &&

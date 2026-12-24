@@ -11,6 +11,7 @@ import { Media } from './Card.tsx'
 import './evolution.css'
 
 export type StoryOptions = {
+  resume?: boolean
   edition?: number
   story?: EventStory
   onCountry?: () => void
@@ -29,6 +30,7 @@ export function EvolutionButton({report, before, at, edition}: {report:NewsRepor
 }
 
 type Props = StoryOptions & {
+  onResumed: (id:string, at:number) => void
   trace?: () => void
   narrative?: React.ReactNode
   report: NewsReport
@@ -37,9 +39,9 @@ type Props = StoryOptions & {
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report, at, edition, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
+export function EvolutionPanel({report, at, onResumed, resume, edition, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [view, setView] = useState<'Overview' | 'Timeline' | 'Coverage'>('Overview')
+  const [view, setView] = useState<'Overview' | 'Timeline' | 'Coverage'>(resume ? 'Timeline' : 'Overview')
   const [broken, failImage] = useState(false)
   const [isPinned, setPinned] = useState(!!pinned)
   const timeline = !!trace || (!!report.eventId && !offline)
@@ -80,7 +82,7 @@ export function EvolutionPanel({report, at, edition, close, rewind, frameFor, st
       </section>}
       {view === 'Timeline' && <section aria-label="Timeline">
         {trace && <Button onClick={() => { closePanel(); trace() }}>Trace conversation →</Button>}
-        {report.eventId && !offline && <StoryTimeline report={report} at={at} frameFor={frameFor}
+        {report.eventId && !offline && <StoryTimeline onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
           rewind={(point, time) => { closePanel(); rewind(point, time) }}/>}
       </section>}
       {view === 'Coverage' && <section aria-label="Coverage">
@@ -91,12 +93,12 @@ export function EvolutionPanel({report, at, edition, close, rewind, frameFor, st
   </dialog>
 }
 
-function StoryTimeline({report, at, rewind, frameFor}: Pick<Props, 'report' | 'at' | 'rewind' | 'frameFor'>) {
+function StoryTimeline({report, at, rewind, frameFor, resume, onResumed}: Pick<Props, 'onResumed' | 'resume' | 'report' | 'at' | 'rewind' | 'frameFor'>) {
   const [steps, setSteps] = useState<Milestone[]>()
   const [failed, fail] = useState(false)
   const [attempt, retry] = useState(0)
   const [selected, select] = useState(0)
-  const [sortLatest, reverse] = useState(false)
+  const [sortLatest, reverse] = useState(!!resume)
   useEffect(() => {
     const controller = new AbortController()
     fail(false)
@@ -105,7 +107,14 @@ function StoryTimeline({report, at, rewind, frameFor}: Pick<Props, 'report' | 'a
     }).then(async result => {
       if (!result.ok) throw Error()
       const rows: Evidence[] = await result.json()
-      if (!controller.signal.aborted) setSteps(milestones(rows,at))
+      if (!controller.signal.aborted) {
+        const timeline = milestones(rows,at)
+        if (resume && timeline.length) {
+          select(timeline.length - 1)
+          onResumed(report.eventId!, at)
+        }
+        setSteps(timeline)
+      }
     }).catch(() => {if (!controller.signal.aborted) fail(true)})
     return () => controller.abort()
   }, [report.eventId,at,attempt])
