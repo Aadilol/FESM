@@ -8,10 +8,12 @@ import { offline } from './pulse.ts'
 import { StoryCoverage } from './StoryCoverage.tsx'
 import { Media } from './Card.tsx'
 import { IntelligenceTabs, views, type IntelligenceView } from './Intelligence.tsx'
+import { usePanelTransition } from './usePanelTransition.ts'
 import { Narrative } from './Narrative.tsx'
 import './evolution.css'
 
 export type StoryOptions = {
+  opener?: HTMLElement
   resume?: boolean
   edition?: number
   story?: EventStory
@@ -27,7 +29,7 @@ const count = (n:number, noun:string) => n + ' ' + noun + (n === 1 ? '' : 's')
 export function EvolutionButton({report, before, at, edition}: {report:NewsReport; edition?:number; before?:()=>void; at?:number}) {
   const open = useContext(EvolutionContext)
   return <Button className="evolution-open" aria-haspopup="dialog"
-    onClick={() => {before?.(); open(report, at, {edition})}}>Story details</Button>
+    onClick={event => {before?.(); open(report, at, {edition, opener:event.currentTarget})}}>Story details</Button>
 }
 
 type Props = StoryOptions & {
@@ -40,7 +42,7 @@ type Props = StoryOptions & {
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report, at, inferred, onResumed, resume, close, rewind, frameFor, story, narrative, onCountry, pinned, onPin}: Props) {
+export function EvolutionPanel({report, at, opener, inferred, onResumed, resume, close, rewind, frameFor, story, narrative, onCountry, pinned, onPin}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [view, setView] = useState<IntelligenceView>(resume ? 'Timeline' : 'Overview')
   const [broken, failImage] = useState(false)
@@ -49,15 +51,21 @@ export function EvolutionPanel({report, at, inferred, onResumed, resume, close, 
   const available = views.filter(name => name === 'Overview' || name === 'Coverage' ||
     (name === 'Perspectives' && (tracked || !!narrative)) || (name === 'Timeline' && tracked))
   const image = report.image ?? story?.reports.find(item => item.image)?.image
-  useEffect(() => { dialog.current?.showModal() }, [])
-  function closePanel() { dialog.current?.close() }
+  const dismiss = usePanelTransition(dialog, {opener,modal:true})
+  function closePanel(after?: () => void) {
+    dismiss(() => {
+      dialog.current?.close()
+      after?.()
+    })
+  }
 
   return <dialog className="evolution story-detail" ref={dialog} aria-labelledby="story-detail-title"
+    onCancel={event => {event.preventDefault(); closePanel()}}
     onClose={close} onClick={event => { if (event.target === dialog.current) closePanel() }}>
     <div>
       <div className="evo-header">
         <span>Story details</span>
-        <Button level="tertiary" autoFocus onClick={closePanel}>Close</Button>
+        <Button level="tertiary" autoFocus onClick={() => closePanel()}>Close</Button>
       </div>
       <div className="story-detail-heading">
         <p>{country(report.code)} · {report.source} · {stamp.format(report.published)}</p>
@@ -70,7 +78,7 @@ export function EvolutionPanel({report, at, inferred, onResumed, resume, close, 
         {report.context && <p>{report.context}</p>}
         <div className="story-detail-actions">
           <Link className="action primary" href={report.url}>Read original article ↗</Link>
-          {onCountry && <Button level="tertiary" onClick={() => { closePanel(); onCountry() }}>Explore country →</Button>}
+          {onCountry && <Button level="tertiary" onClick={() => closePanel(onCountry)}>Explore country →</Button>}
           {onPin && <Button level="tertiary" aria-pressed={isPinned} onClick={() => {
             onPin(!isPinned)
             setPinned(!isPinned)
@@ -80,7 +88,7 @@ export function EvolutionPanel({report, at, inferred, onResumed, resume, close, 
       {view !== 'Overview' && <section aria-label={view}>
         {view === 'Coverage' && story && <StoryCoverage story={story}/>}
         {tracked && (view !== 'Coverage' || !story) && <StoryTimeline view={view} onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
-          rewind={(point, time) => { closePanel(); rewind(point, time) }}/>}
+          rewind={(point, time) => closePanel(() => rewind(point, time))}/>}
         {view === 'Perspectives' && narrative && <>{inferred && <p>Similar headlines may describe a different event.</p>}<h3>{inferred ? 'Possible related conversation' : 'Related conversation'}</h3>{narrative}</>}
 
       </section>}

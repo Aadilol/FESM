@@ -1,3 +1,4 @@
+import { usePanelTransition } from './usePanelTransition.ts'
 import { useModalFocus } from './accessibility.ts'
 import { Help, Button, Disclosure } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
@@ -13,6 +14,7 @@ export type Session = {
   snapshot: Snapshot
   frames: Moment[]
   initial?: Conversation
+  opener?: HTMLElement
   topic: number
   replay: boolean
 }
@@ -33,17 +35,19 @@ export function TraceOrigin({ session, close, locate }: Props) {
   }, [snapshot, topic])
   const [key, choose] = useState(initial?.key ?? groups[0]?.key)
   const group = groups.find((g) => g.key === key)
+  const dismiss = usePanelTransition(dialog, {opener:session.opener})
+  const closePanel = () => dismiss(close)
   useModalFocus(dialog, true, '.trace-close')
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || dialog.current?.querySelector(':popover-open')) return
       const open = dialog.current?.querySelector('details[open]')
       if (open) open.removeAttribute('open')
-      else close()
+      else closePanel()
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [close])
+  }, [closePanel])
   useEffect(() => {
     if (group)
       history.replaceState(history.state, '', '#trace=' + encodeURIComponent(group.key) + '&at=' + snapshot.asOf)
@@ -56,7 +60,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
       role="dialog" aria-modal="true" aria-label="Trace origin"
 
       onClick={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target === e.currentTarget) closePanel()
       }}
     >
       <div className="origin-inner">
@@ -68,7 +72,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
             {replay ? 'Replay' : 'As of'} · {stamp.format(snapshot.asOf)}
           </span>
           <Help view="Trace" />
-          <button className="trace-close" onClick={close}>Close ×</button>
+          <button className="trace-close" onClick={closePanel}>Close ×</button>
         </div>
         {group ? (
           <>
@@ -82,7 +86,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
                 ))}
               </select>
             </label>
-            <Trail key={key} group={group} frames={frames} snapshot={snapshot} locate={locate} />
+            <Trail key={key} group={group} frames={frames} snapshot={snapshot} locate={(item,time) => dismiss(() => locate(item,time))} />
           </>
         ) : (
           <div className="origin-empty">

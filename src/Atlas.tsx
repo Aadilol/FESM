@@ -196,6 +196,7 @@ export default function Atlas() {
     setSearch(false)
     setPicker(false)
     setTrace({
+      opener: document.activeElement instanceof HTMLElement ? document.activeElement : undefined,
       snapshot: data,
       frames: m.frames.filter((f) => f.asOf <= asOf),
       initial,

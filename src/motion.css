@@ -1,4 +1,4 @@
-main :is(.sheet, .search, .dossier, .origin-inner, .evolution[open], .emerging-detail) {
+main :is(.sheet, .search, .dossier, .emerging-detail) {
   animation: enter var(--panel-time);
 }
 main :is(.evolution section, .evo-body, .reader, .slot .card:is(:hover, :focus-within) .stats) { animation: enter var(--ui); }
@@ -64,3 +64,7 @@ main .slot:nth-child(even) .card { --story-clip: inset(0 100% 0 0); }
   from { clip-path: var(--story-clip, inset(0 0 0 100%)); }
   to { clip-path: inset(0); }
 }
+
+.evolution::backdrop { animation: story-scrim-in 240ms ease-out; }
+.evolution[data-closing=true]::backdrop { animation: story-scrim-in 170ms ease-in reverse both; }
+@keyframes story-scrim-in { from { opacity: 0; } to { opacity: 1; } }

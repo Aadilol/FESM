@@ -211,7 +211,8 @@ export function CountryNews({
           const id = countries.findIndex(c => c.code === story.lead.code)
           return <PressCard key={story.lead.url} story={story} featured={i === 0} pinned={story === pinned}
             lit={id === hover} preview={value => preview(value ? id : -1)}
-            open={() => openDetails(story.lead, asOf, {
+            open={opener => openDetails(story.lead, asOf, {
+              opener,
               story, onCountry: () => choose(id), pinned: pin === story.lead.url,
               onPin: value => save(value ? story.lead.url : ''),
             })} />
@@ -378,7 +379,7 @@ export function CountryNews({
                     ? story.reports.find(report => report.url === chosen) ?? story.lead : story.lead
                   return <li key={story.lead.url}>
                     <button className="country-story" aria-haspopup="dialog"
-                      onClick={() => openDetails(lead, asOf, {story})}>
+                      onClick={event => openDetails(lead, asOf, {story, opener:event.currentTarget})}>
                       <strong>{lead.title}</strong>
                       <small>{publisherName(lead.source)} · {ageText(lead.published, asOf)}
                         {' · '}{story.publishers} {story.publishers === 1 ? 'publisher' : 'publishers'}</small>
