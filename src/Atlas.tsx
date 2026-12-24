@@ -32,7 +32,9 @@ import { useTimeMachine } from './TimeMachine.tsx'
 import { newsTiles } from './topicTiles.ts'
 import { Timeline, type TimelineCount } from './Timeline.tsx'
 import { Card, candidates, choose, type Entry } from './Card.tsx'
-import { project, clamp, nearestAngle } from './geometry.ts'
+import { rotationHz, rotationStep } from './camera.ts'
+import { useCamera } from './useCamera.ts'
+import { project, clamp } from './geometry.ts'
 import { layout, locations, paint } from './raster.ts'
 import { squares } from './squares.ts'
 import map from './map.json'
@@ -101,8 +103,10 @@ export default function Atlas() {
     setHeadline('')
     updateCountry(id)
     setCity(target)
-    if (id < 1 && geographic) setZoom(areaZoom)
-    if (id === country && !target && !city && id > 0) setZoom((z) => Math.max(z, 5))
+    if (id === country && !target && !city && id > 0) {
+      const place = countries[id]
+      fly({...pose, yaw:-place.lon*rad, pitch:place.lat*rad, projection:Number(flat), zoom:Math.max(zoom, flat ? 9 : 5)})
+    }
   }
   const [tab, setTab] = useState(editionLink ? 'Briefing' : views[0]),
     [selected, select] = useState(-1),
@@ -116,15 +120,14 @@ export default function Atlas() {
     [tick, step] = useState(0),
     [paused, pause] = useState(reduced.matches),
     [paths, showPaths] = useState(() => preference('fesm-spread-particles') !== 'off')
-  const [zoom, setZoom] = useState(1),
-    [[yaw, pitch], camera] = useState([0, 0]),
-    [bad, block] = useState<string[]>([]),
+  const { pose, fly, steer, animation, setPose } = useCamera(reduced)
+  const { yaw, pitch, zoom, projection } = pose
+  const [bad, block] = useState<string[]>([]),
     [held, hold] = useState(false)
   const [sharedFeature, setSharedFeature] = useState(() => editionLink ? new URLSearchParams(location.search).get('feature') : null)
   const [editionCount, setEditionCount] = useState<number>()
   const [sampleCount, setSampleCount] = useState<number>()
   const [lens, setLens] = useState<Lens>('Topics')
-  const [wipe, sweep] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null),
     batch = useRef<ReturnType<typeof squares> | null>(null)
   const hit = useRef<(x: number, y: number) => number | undefined>(() => undefined)
@@ -322,11 +325,12 @@ export default function Atlas() {
     l.radius=Math.max(c,snap(Math.min((w-left-right)/2,(bottom-112)/2)*zoom))
   }
   l.flat = geographic && flat
-  if (l.flat) {
+  if (geographic && projection > 0) {
     const width = mobile ? (w>=560 && h<=500 ? w/2 : w) :
       w-(leftClosed?64:Math.min(312,w*.25))-(rightClosed?64:Math.min(328,w*.25))
     const height = mobile ? (landscape ? h - timelineHeight - 170 : newsTop - 182) : h - 290
-    l.radius = snap(Math.max(60,Math.min(width/2-c,height))*zoom)
+    const mapRadius = Math.max(60,Math.min(width/2-c,height))*zoom
+    l.radius = snap(l.radius + (mapRadius-l.radius)*projection)
   }
   const { cy, radius: r } = l
   const points = project(yaw, pitch, locations)
@@ -442,7 +446,8 @@ export default function Atlas() {
     preview(-1)
     hold(false)
     setPage(0)
-    setZoom(1)
+    if (mode === 'Globe' && tab === mode && i < 0 && !focus && activeCountry < 0)
+      fly({...pose, zoom:1, projection:Number(geographic && flat)})
   }
   function navigate(mode: string, action?: () => void) {
     transitionPage('page', views.indexOf(mode) - views.indexOf(tab), action ?? (() => {
@@ -536,8 +541,47 @@ export default function Atlas() {
     m.changeRange(state.depth, state.live ? undefined : state.at)
     setLive(state.live)
   })
-  function scale(f: number) {
-    setZoom((z) => clamp(z * f, geographic ? 1 : 0.65, geographic ? 16 : 2.5))
+  function moveWorld(e: React.PointerEvent) {
+    const prev = touch.current.get(e.pointerId)
+    if (!prev) {
+      const idx = hit.current(e.clientX, e.clientY) ?? -1
+      canvas.current!.style.cursor = idx >= 0 ? 'pointer' : 'grab'
+      if (hover !== idx) {
+        preview(idx)
+        if (idx >= 0) snapSound()
+      }
+      return
+    }
+    preview(-1)
+    canvas.current!.style.cursor = 'grabbing'
+    const dx = e.clientX - prev[0],
+      dy = e.clientY - prev[1]
+    if (!moved.current && Math.abs(dx) + Math.abs(dy) < 4) return
+    moved.current = true
+    resumeRotation.current = performance.now() + 1800
+    const other = [...touch.current.values()].find((a) => a !== prev)
+    if (other)
+      scale(
+        Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
+          Math.max(1, Math.hypot(prev[0] - other[0], prev[1] - other[1])),
+      )
+    else {
+      const rate = (l.flat ? Math.PI : 1) / r
+      steer(p => ({...p, yaw:p.yaw + dx*rate, pitch:clamp(p.pitch + dy*rate, -1.5, 1.5)}))
+    }
+    touch.current.set(e.pointerId, [e.clientX, e.clientY])
+  }
+
+  const resumeRotation = useRef(0)
+  function scale(f: number, gradual = false) {
+    const scaled = (value:number) => clamp(value*f, geographic ? 1 : 0.65, geographic ? 16 : 2.5)
+    if (gradual) {
+      // Repeated key presses accumulate against the destination, even between frames.
+      const target = animation.current?.to ?? pose
+      fly({...target, zoom:scaled(target.zoom)}, false, 200)
+    } else {
+      steer(p => ({...p, zoom:scaled(p.zoom)}))
+    }
   }
   useEffect(() => {
     const sync = () => resize(viewSize())
@@ -567,9 +611,9 @@ export default function Atlas() {
     let frame = tick
     const id = setInterval(() => {
       step(++frame)
-      if (activeCountry < 0 && !focus && !touch.current.size && frame % 4 === 0)
-        camera(([y, p]) => [y + 0.006, p])
-    }, 1000 / 12)
+      if (!animation.current && activeCountry < 0 && !focus && !touch.current.size && performance.now() >= resumeRotation.current)
+        setPose(p => ({...p, yaw:p.yaw + rotationStep}))
+    }, 1000 / rotationHz)
     return () => clearInterval(id)
   }, [visiblePage, evolution, geographic, flat, area, zoom, activeCountry, focus, hover, trace, paused, directory, live, held, settings, search])
   useEffect(() => {
@@ -580,39 +624,31 @@ export default function Atlas() {
     }, 10000)
     return () => clearInterval(timer)
   }, [visiblePage, evolution, geographic, hover, trace, live, held, paused, settings, search, tab, selected])
-  useEffect(() => {
+  const previousMode = useRef(geographic)
+  useLayoutEffect(() => {
+    const changedMode = previousMode.current !== geographic
+    previousMode.current = geographic
     if (keepView.current) {
       keepView.current = false
       return
     }
+    if (directory) {
+      fly({...pose, projection:0, zoom:1}, true)
+      return
+    }
     const place = countries[Math.max(0, activeCountry)]
+    const switching = geographic && !changedMode && projection !== Number(flat)
+    const manualZoom = switching && !area && activeCountry < 0 && zoom > 1
     const [lon, lat] = geographic
       ? city && activeCountry > 0
-        ? [city.point[0] * rad, city.point[1] * rad]
-        : place.code
-          ? [place.lon * rad, place.lat * rad]
-          : area ? [area.lon*rad,area.lat*rad] : flat ? [0,0] : [homeLon, homeLat]
-      : focus
-        ? map.coords[selected]
-        : [0, 0]
-    const targetScale = geographic && activeCountry > 0 ? (city ? (flat?16:10) : (flat?9:5))
-      : geographic && area ? areaZoom : zoom
-    const to = nearestAngle(yaw, -lon)
-    let n = reduced.matches ? 6 : 0
-    function fly() {
-      const f = n / 6
-      if (targetScale !== zoom) setZoom(zoom + (targetScale - zoom) * f)
-      camera([yaw + (to - yaw) * f, pitch + (lat - pitch) * f])
-      sweep(n === 6 ? 0 : f)
-    }
-    fly()
-    if (n === 6) return
-    const timer = setInterval(() => {
-      n++
-      fly()
-      if (n === 6) clearInterval(timer)
-    }, 30)
-    return () => clearInterval(timer)
+        ? [city.point[0]*rad, city.point[1]*rad]
+        : activeCountry > 0 ? [place.lon*rad, place.lat*rad]
+          : area ? [area.lon*rad,area.lat*rad] : manualZoom ? [-yaw,pitch]
+          : flat ? [0,0] : [homeLon,homeLat]
+      : focus ? map.coords[selected] : [0,0]
+    const targetZoom = geographic && activeCountry > 0 ? (city ? (flat?16:10) : (flat?9:5))
+      : manualZoom ? zoom : geographic ? areaZoom : 1
+    fly({yaw:-lon, pitch:lat, zoom:targetZoom, projection:Number(geographic && flat)}, changedMode)
   }, [selected, tab, geographic, activeCountry, city, flat, area])
   useLayoutEffect(() => {
     const nav = document.getElementById('main-views')
@@ -672,14 +708,14 @@ export default function Atlas() {
         filter('')
         return
       }
-      if (!directory && (e.key === '+' || e.key === '=')) scale(1.1)
-      if (!directory && e.key === '-') scale(1 / 1.1)
+      if (!directory && (e.key === '+' || e.key === '=')) scale(1.1, true)
+      if (!directory && e.key === '-') scale(1 / 1.1, true)
       if (tab === 'Globe' && (e.target === canvas.current || e.target === document.body) && e.key.startsWith('Arrow')) {
         e.preventDefault()
         pause(true)
         const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
         const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
-        camera([yaw + dx * 0.1, clamp(pitch + dy * 0.1, -1.5, 1.5)])
+        steer(p => ({...p, yaw:p.yaw + dx*0.1, pitch:clamp(p.pitch + dy*0.1, -1.5, 1.5)}))
         snapSound()
       }
       if (
@@ -731,7 +767,7 @@ export default function Atlas() {
       directory,
       full,
       paths,
-      wipe,
+      projection,
       regions.current,
       earth,
     )
@@ -751,7 +787,7 @@ export default function Atlas() {
     tab,
     full,
     paths,
-    wipe,
+    projection,
     yaw,
     pitch,
     dark,
@@ -761,7 +797,7 @@ export default function Atlas() {
     const ctx = overlay.current?.getContext('2d')
     if (!ctx) return
     ctx.clearRect(0, 0, w, h)
-    if (hover < 0 || directory) return
+    if (hover < 0 || directory || (projection > 0 && projection < 1)) return
     const style = getComputedStyle(canvas.current!.parentElement!)
     for (const [x, y, level] of regions.current.get(hover) ?? []) {
       ctx.fillStyle = style.getPropertyValue('--blue-' + (4 - level))
@@ -776,7 +812,7 @@ export default function Atlas() {
         if (hit.current(x + dx * c, y + dy * c) !== hover)
           ctx.fillRect(x + (dx === 1 ? c - 1 : 0), y + (dy === 1 ? c - 1 : 0), dx ? 1 : c, dy ? 1 : c)
     }
-  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters, flat, earth])
+  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters, flat, projection, earth])
   function fail(url: string) {
     block((b) => (b.includes(url) ? b : [...b, url]))
   }
@@ -880,7 +916,31 @@ export default function Atlas() {
       showEvolution({ ...options, story, report, at })
     }}>
     <main
+      onPointerDownCapture={event => {
+        if (!(event.target as Element).closest('.geo-pin')) return
+        // Stop the target moving under the pointer. A tap still goes to the pin.
+        if (animation.current) steer(p => p)
+        touch.current.set(event.pointerId, [event.clientX, event.clientY])
+        moved.current = touch.current.size > 1
+      }}
+      onPointerMoveCapture={event => {
+        const start = touch.current.get(event.pointerId)
+        const world = canvas.current
+        if (!start || !world || world.hasPointerCapture(event.pointerId)) return
+        if (!event.buttons) {
+          touch.current.delete(event.pointerId)
+          return
+        }
+        if (Math.abs(event.clientX-start[0]) + Math.abs(event.clientY-start[1]) < 4) return
+        world.setPointerCapture(event.pointerId)
+        if (event.target !== world) moveWorld(event)
+      }}
+      onPointerUpCapture={event => {
+        if (event.target !== canvas.current) touch.current.delete(event.pointerId)
+      }}
+      onPointerCancelCapture={event => touch.current.delete(event.pointerId)}
       data-dark={dark}
+      data-unfolding={geographic && projection > 0 && projection < 1}
       data-paused={paused || !live}
       className={
         (tab === 'Globe' ? 'globe-screen ' : '') +
@@ -938,40 +998,12 @@ export default function Atlas() {
         onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) scale(Math.exp(-e.deltaY * 0.001)) }}
         onPointerLeave={() => preview(-1)}
         onPointerDown={(e) => {
+          if (animation.current) steer(p => p)
           e.currentTarget.setPointerCapture(e.pointerId)
           touch.current.set(e.pointerId, [e.clientX, e.clientY])
           moved.current = touch.current.size > 1
         }}
-        onPointerMove={(e) => {
-          const prev = touch.current.get(e.pointerId)
-          if (!prev) {
-            const idx = hit.current(e.clientX, e.clientY) ?? -1
-            e.currentTarget.style.cursor = idx >= 0 ? 'pointer' : 'grab'
-            if (hover !== idx) {
-              preview(idx)
-              if (idx >= 0) snapSound()
-            }
-            return
-          }
-          preview(-1)
-          e.currentTarget.style.cursor = 'grabbing'
-          const dx = e.clientX - prev[0],
-            dy = e.clientY - prev[1]
-          if (!moved.current && Math.abs(dx) + Math.abs(dy) < 4) return
-          moved.current = true
-          const other = [...touch.current.values()].find((a) => a !== prev)
-          if (other)
-            scale(
-              Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
-                Math.max(1, Math.hypot(prev[0] - other[0], prev[1] - other[1])),
-            )
-          else {
-            const rate = (l.flat ? Math.PI : 1) / r
-            camera([yaw + dx * rate, clamp(pitch + dy * rate, -1.5, 1.5)])
-          }
-          touch.current.set(e.pointerId, [e.clientX, e.clientY])
-        }}
-        onPointerCancel={(e) => touch.current.delete(e.pointerId)}
+        onPointerMove={moveWorld}
         onPointerUp={(e) => {
           if (!touch.current.delete(e.pointerId)) return
           if (!moved.current) {
@@ -1143,7 +1175,6 @@ export default function Atlas() {
               preview(-1)
               setCountry(-1)
               setArea(value)
-              if (!value) setZoom(1)
             }}
             publishers={publishers}
             rightClosed={rightClosed} hideView={hideView}
@@ -1202,7 +1233,7 @@ export default function Atlas() {
               <Tab aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</Tab>
             </div>
             <div className="zoom-controls" role="group" aria-label="Zoom">
-            <button aria-label="Zoom out" onClick={() => scale(1 / 1.5)}>
+            <button aria-label="Zoom out" onClick={() => scale(1 / 1.5, true)}>
               −
             </button>
             <button ref={zoomTrigger} className="zoom-readout" popoverTarget="map-zoom-presets"
@@ -1216,7 +1247,7 @@ export default function Atlas() {
               }}>
               {Math.round(zoom * 100)}%
             </button>
-            <button aria-label="Zoom in" onClick={() => scale(1.5)}>+</button></div>
+            <button aria-label="Zoom in" onClick={() => scale(1.5, true)}>+</button></div>
             <div id="map-zoom-presets" className="zoom-presets" ref={zoomMenu} popover="auto"
               role="group" aria-label="Zoom presets">
               {(['World', 'Region', 'Country'] as const).map((name, i) => (
@@ -1229,15 +1260,14 @@ export default function Atlas() {
                     if (name === 'World') {
                       setArea(undefined)
                       setCountry(-1)
-                      setZoom(1)
-                      camera(flat ? [0, 0] : [-homeLon, homeLat])
+                      fly({zoom:1, yaw:flat ? 0 : -homeLon, pitch:flat ? 0 : homeLat, projection:Number(flat)})
                     } else {
                       if (name === 'Region' && activeCountry > 0) {
                         updateCountry(-1)
                         setCity(undefined)
                         keepView.current = true
                       }
-                      setZoom(name === 'Region' ? 2.5 : 6)
+                      fly({...pose, projection:Number(flat), zoom:name === 'Region' ? 2.5 : 6})
                     }
                     zoomMenu.current?.hidePopover()
                     zoomTrigger.current?.focus({ preventScroll: true })
@@ -1486,7 +1516,7 @@ export default function Atlas() {
                 onClick={() => { if (shownStory < cards.length - 1) moveStory(shownStory + 1) }}>→</button>
             </div>
           )}
-          <button className="zoom" onClick={() => setZoom(1)} title="Reset zoom">
+          <button className="zoom" onClick={() => fly({...pose,zoom:1})} title="Reset zoom">
             {Math.round(zoom * 100)}%
           </button>
         </>

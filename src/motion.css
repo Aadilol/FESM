@@ -51,3 +51,6 @@
   from { transform: translateX(var(--travel)); }
   to { transform: translateX(0); }
 }
+
+/* Anchors use the final projection. Keep them off the moving surface until it settles. */
+main[data-unfolding=true] .geo-pin { visibility: hidden; }

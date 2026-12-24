@@ -1,4 +1,4 @@
-import { countryAt, landAt, flatRow } from './geography.ts'
+import { countryAt, landAt, flatRow, unfoldingRow } from './geography.ts'
 import { project, sphere, randomSource } from './geometry.ts'
 import map from './map.json' with { type: 'json' }
 import type { Cluster } from './topics.ts'
@@ -32,7 +32,7 @@ export function paint(
   topicsView: boolean,
   expanded: boolean,
   paths: boolean,
-  wipe: number,
+  projection: number,
   regions?: Map<number, number[][]>,
   earth?: ReadonlyMap<number, readonly unknown[]>,
 ) {
@@ -60,21 +60,24 @@ export function paint(
   const key = (x: number, y: number) => y * 10000 + x
   if (!topicsView) {
     const half = r / c
+    const unfolding = earth && projection > 0 && projection < 1
     const cells = clusters.map(() => [] as { x: number; y: number; d: number }[])
     const borders = new Map<number, number>()
     for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++) {
-      const row = l.flat ? flatRow((j+0.5)/half,pitch) : undefined
-      if (l.flat && !row) continue
+      const yCell = (j+0.5)/half
+      const morph = unfolding ? unfoldingRow(yCell, pitch, projection) : undefined
+      const row = l.flat && !unfolding ? flatRow(yCell,pitch) : undefined
+      if (unfolding ? !morph : l.flat && !row) continue
       for (let i = Math.max(-half, -cx / c); i < Math.min(half, (w - cx) / c); i++) {
         const u = (i + 0.5) / half,
           v = (j + 0.5) / half,
           z2 = 1 - u * u - v * v
-        if (row ? Math.abs(u)>row.width : z2 < 0) continue
-        const z = l.flat ? 1 : Math.sqrt(z2),
+        if (morph ? Math.abs(u)>morph.width : row ? Math.abs(u)>row.width : z2 < 0) continue
+        const z = l.flat || morph ? 1 : Math.sqrt(z2),
           x = cx + i * c,
           y = cy + j * c
         if (earth) {
-          const id = row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
+          const id = morph ? morph.sample(u,yaw) : row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
           borders.set(key(x, y), id)
           if (!id) {
             rect(x, y, c, c, blue[0], 0.34)
@@ -155,7 +158,7 @@ export function paint(
         if (left !== undefined && left !== id) rect(x, y, 1, c, ink, left && id ? strength : 0.32)
         if (above !== undefined && above !== id) rect(x, y, c, 1, ink, above && id ? strength : 0.32)
       }
-    if (!l.flat) for (let j = -half; j < half; j++) {
+    if (!l.flat && !unfolding) for (let j = -half; j < half; j++) {
       const span = Math.round(Math.sqrt(half * half - (j + 0.5) ** 2)) * c
       for (const sign of [-1, 1]) {
         rect(cx + sign * span, cy + j * c, 1, c, ink, 0.7)
@@ -210,10 +213,6 @@ export function paint(
         i / cols > progress ? blue[1] : blue[3],
       )
   }
-  if (wipe > 0)
-    for (let y = 0; y < h; y += c)
-      for (let x = 0; x < w; x += c)
-        if (Math.abs((x / w + y / h) / 2 - wipe) < 0.18) rect(x, y, c, c, paper)
   flush()
   return (x: number, y: number) => hits.get(key(Math.floor(x / c) * c, Math.floor(y / c) * c))
 }

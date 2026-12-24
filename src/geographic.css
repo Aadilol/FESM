@@ -77,6 +77,7 @@
   padding-left: 0;
 }
 .geo-pin {
+  touch-action: none;
   position: absolute;
   display: grid;
   place-items: center;
