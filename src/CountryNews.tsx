@@ -171,7 +171,7 @@ export function CountryNews({
   if (pinned) choices.unshift(pinned)
   const { cards, headlines } = splitHeadlines(index, rightClosed ? [] : choices, capacity)
   const localTab = mobile && inView && !rows
-  const empty = <p className="view-empty">No matches in view. Rotate the globe or choose World.</p>
+  const empty = <p className="view-empty">{asOf ? 'No matches in view. Rotate the globe or choose World.' : 'Waiting for a snapshot.'}</p>
   const deck = !rows && cards.length > 0 ? (
     <Clock.Provider value={asOf}>
       <aside className="press-deck" aria-label="Stories in view">
@@ -363,7 +363,8 @@ export function CountryNews({
             <>
               {!headlines.length && (
                 <p>
-                  {!allStories.size ? 'No matching stories. Clear filters or try 7D.'
+                  {!asOf ? 'No snapshot to show. Check the timeline or return to live.'
+                    : !allStories.size ? 'No matching stories. Clear filters or try 7D.'
                     : mobile ? <Button level="tertiary" onClick={() => switchTab(true)}>
                       {cards.length === 1 ? 'See matching story' : 'See matches'} · In view →
                     </Button>
