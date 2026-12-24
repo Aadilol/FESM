@@ -141,7 +141,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
               onFocus={() => preview(item.name)} onBlur={() => preview('')}
               onMouseEnter={() => preview(item.name)} onMouseLeave={() => preview('')}
               onClick={() => open(item)}>
-              <strong style={{fontSize:wide ? 'var(--headline)' : 'var(--body)'}}>{name(item)}</strong>
+              <strong style={{fontSize:wide ? 'var(--headline)' : 'var(--compact)'}}>{name(item)}</strong>
               <span>{wide ? label(item) : item.count.toLocaleString()}</span>
               {!wide && <span className="sr-only">{unit}{item.count === 1 ? '' : 's'}</span>}
               {tone === 1 && <i aria-hidden>▲</i>}

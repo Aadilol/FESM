@@ -66,7 +66,9 @@ main .topic-explorer .tile-preview {
   padding: var(--two);
   pointer-events: none;
   z-index: 3;
-  font: 14px/1.4 var(--sans);
+  font: var(--compact)/1.4 var(--sans);
+  text-transform: none;
+  letter-spacing: normal;
 }
 .tile-preview small { display: block; margin-top: var(--two); font: 12px var(--mono); }
 .tile-preview strong { font-size: 15px; }

@@ -347,3 +347,27 @@ main .emerging-list li button[aria-pressed=true] { background: var(--ink); color
   .emerging-detail { border-left: none; }
   .emerging-list li button, .emerging-heading, .emerging-toolbar, .emerging-detail { padding-inline: var(--two); }
 }
+
+/* Keep the first signal in reach on narrow phones. */
+@media (max-width: 540px) {
+  .emerging-toolbar > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 0;
+  }
+  main .emerging-toolbar .chip {
+    font: 600 var(--compact)/1.2 var(--sans);
+    padding: var(--cell) 2px;
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
+    text-wrap: balance;
+  }
+  main .emerging-heading h1 { font-size: var(--headline); }
+}
+main .emerging-feed .emerging-detail h2,
+main .emerging-list li strong {
+  text-transform: none;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}

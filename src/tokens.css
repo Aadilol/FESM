@@ -30,6 +30,7 @@ main {
   --on-active: var(--paper);
   --edge: 1px solid var(--ink);
   --small: 13px;
+  --compact: 14px;
   --body: 15px;
   --headline: 22px;
   --display: 40px;
