@@ -66,7 +66,7 @@ export function Media({ url, fail }: { url: string; fail: () => void }) {
       const canvas = ref.current
       if (!canvas) return
       loaded(true)
-      const sizes = matchMedia('(prefers-reduced-motion: reduce)').matches ? [640] : [16, 48, 128, 640]
+      const sizes = [16, 48, 128, 640]
       function paint() {
         if (!canvas) return
         canvas.width = sizes.shift()!

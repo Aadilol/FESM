@@ -581,14 +581,6 @@ main .origin .origin-stack button:hover:before {
     gap: 2px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  main *,
-  main *::before {
-    transition: none !important;
-    animation: none !important;
-    scroll-behavior: auto !important;
-  }
-}
 main .intro {
   padding: 0 var(--three);
   margin: var(--two) 0;
@@ -1281,29 +1273,27 @@ main .slot.lit .card {
     padding-inline: 6px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  main .emerging,
-  main .search,
-  main .sheet,
-  main .deck,
-  main .origin {
-    scroll-behavior: smooth;
-  }
-  main details::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition:
-      block-size var(--panel-time),
-      content-visibility var(--panel-time) allow-discrete;
-  }
-  main details[open]::details-content {
-    block-size: auto;
-    overflow: visible;
-  }
-  @supports (interpolate-size: allow-keywords) {
-    main details {
-      interpolate-size: allow-keywords;
-    }
+main .emerging,
+main .search,
+main .sheet,
+main .deck,
+main .origin {
+  scroll-behavior: smooth;
+}
+main details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size var(--panel-time),
+    content-visibility var(--panel-time) allow-discrete;
+}
+main details[open]::details-content {
+  block-size: auto;
+  overflow: visible;
+}
+@supports (interpolate-size: allow-keywords) {
+  main details {
+    interpolate-size: allow-keywords;
   }
 }
 main .dossier .action.secondary {
@@ -1445,9 +1435,6 @@ main .tiles > button:focus-visible, main nav button:focus-visible { outline-offs
   main .thumbs { left: 51%; }
   main .deck .slot .card .media { height: 48px; }
   main .deck .slot .card .copy { padding: 4px 8px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  main *, main *::before, main *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
 main .sr-only, main .skip-control:not(:focus) {
   position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0;

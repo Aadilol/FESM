@@ -9,8 +9,7 @@ export function transitionPage(kind: 'page' | 'brief', direction: number, update
   const root = document.documentElement
   delete root.dataset.motion
   delete root.dataset.direction
-  if (!direction || !document.startViewTransition || document.hidden ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!direction || !document.startViewTransition || document.hidden) {
     update()
     return
   }

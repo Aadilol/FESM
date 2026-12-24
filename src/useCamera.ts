@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { flight, type Pose } from './camera.ts'
 
-export function useCamera(reduced: MediaQueryList) {
+export function useCamera() {
   const [pose, setPose] = useState<Pose>({yaw:0, pitch:0, zoom:1, projection:0})
   const animation = useRef<{frame:number; to:Pose} | null>(null)
   function cancel() {
@@ -10,24 +10,22 @@ export function useCamera(reduced: MediaQueryList) {
   }
   useLayoutEffect(() => {
     function settle() {
-      if (animation.current && (reduced.matches || document.hidden)) {
+      if (animation.current && document.hidden) {
         setPose(animation.current.to)
         cancel()
       }
     }
-    reduced.addEventListener('change', settle)
     document.addEventListener('visibilitychange', settle)
     return () => {
       cancel()
-      reduced.removeEventListener('change', settle)
       document.removeEventListener('visibilitychange', settle)
     }
-  }, [reduced])
+  }, [])
 
   function fly(to: Pose, instant = false, durationLimit = Infinity) {
     cancel()
     const path = flight(pose, to)
-    if (instant || reduced.matches || document.hidden || !path.duration) {
+    if (instant || document.hidden || !path.duration) {
       setPose(path.to)
       return
     }

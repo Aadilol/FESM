@@ -32,7 +32,7 @@ import { useTimeMachine } from './TimeMachine.tsx'
 import { newsTiles } from './topicTiles.ts'
 import { Timeline, type TimelineCount } from './Timeline.tsx'
 import { Card, candidates, choose, type Entry } from './Card.tsx'
-import { rotationHz, rotationStep } from './camera.ts'
+import { rotationHz, rotationSpeed } from './camera.ts'
 import { useCamera } from './useCamera.ts'
 import { project, clamp } from './geometry.ts'
 import { layout, locations, paint } from './raster.ts'
@@ -68,7 +68,6 @@ function Wordmark() {
 const incoming = sharedView(new URLSearchParams(location.search))
 const editionLink = !incoming && new URLSearchParams(location.search).has('edition')
 const viewSize = () => [innerWidth, innerHeight]
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export default function Atlas() {
   const [size, resize] = useState(viewSize),
     [w, h] = size
@@ -118,9 +117,9 @@ export default function Atlas() {
   const [expanded, expand] = useState(false),
     [live, setLive] = useState(true),
     [tick, step] = useState(0),
-    [paused, pause] = useState(reduced.matches),
+    [paused, pause] = useState(false),
     [paths, showPaths] = useState(() => preference('fesm-spread-particles') !== 'off')
-  const { pose, fly, steer, animation, setPose } = useCamera(reduced)
+  const { pose, fly, steer, animation, setPose } = useCamera()
   const { yaw, pitch, zoom, projection } = pose
   const [bad, block] = useState<string[]>([]),
     [held, hold] = useState(false)
@@ -393,7 +392,7 @@ export default function Atlas() {
     const slide = rail?.children[index] as HTMLElement | undefined
     const first = rail?.firstElementChild as HTMLElement | undefined
     if (!rail || !slide || !first) return
-    rail.scrollTo({ left: slide.offsetLeft - first.offsetLeft, behavior: reduced.matches ? 'instant' : 'smooth' })
+    rail.scrollTo({ left: slide.offsetLeft - first.offsetLeft, behavior: 'smooth' })
     setStoryIndex(index)
   }
   const bars = useMemo(
@@ -585,12 +584,9 @@ export default function Atlas() {
   }
   useEffect(() => {
     const sync = () => resize(viewSize())
-    const reduce = () => pause(reduced.matches)
     window.addEventListener('resize', sync)
-    reduced.addEventListener('change', reduce)
     return () => {
       window.removeEventListener('resize', sync)
-      reduced.removeEventListener('change', reduce)
     }
   }, [])
   useEffect(() => {
@@ -607,14 +603,25 @@ export default function Atlas() {
       search
     )
       return
-    // Queue rotation with the tick so both changes share one canvas paint.
-    let frame = tick
-    const id = setInterval(() => {
-      step(++frame)
-      if (!animation.current && activeCountry < 0 && !focus && !touch.current.size && performance.now() >= resumeRotation.current)
-        setPose(p => ({...p, yaw:p.yaw + rotationStep}))
-    }, 1000 / rotationHz)
-    return () => clearInterval(id)
+    // Drive the camera by elapsed time and keep the particle clock at 12 Hz.
+    const interval = 1000 / rotationHz
+    let last = performance.now(), next = last + interval, particleTime = 0
+    let frame = requestAnimationFrame(advance)
+    function advance(now: number) {
+      frame = requestAnimationFrame(advance)
+      if (now < next) return
+      const elapsed = Math.min(now - last, 100)
+      next = now + interval - (now - next) % interval
+      last = now
+      particleTime += elapsed
+      if (particleTime >= 1000/12) {
+        particleTime %= 1000/12
+        step(t => t + 1)
+      }
+      if (!animation.current && activeCountry < 0 && !focus && !touch.current.size && now >= resumeRotation.current)
+        setPose(p => ({...p, yaw:p.yaw + rotationSpeed * elapsed/1000}))
+    }
+    return () => cancelAnimationFrame(frame)
   }, [visiblePage, evolution, geographic, flat, area, zoom, activeCountry, focus, hover, trace, paused, directory, live, held, settings, search])
   useEffect(() => {
     if (!visiblePage || evolution || geographic || trace || hover >= 0 || !live || held || paused || settings || search || directory)

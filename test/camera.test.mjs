@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { flight, rotationHz, rotationStep } from '../src/camera.ts'
+import { flight, rotationHz, rotationSpeed } from '../src/camera.ts'
 import { countryAt, flatRow, landAt, rad, unfoldingRow } from '../src/geography.ts'
 
 const home = {yaw:0,pitch:0,zoom:1,projection:0}
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-8)
 
-test('idle rotation keeps its previous angular speed at twelve ticks per second', () => {
-  assert.equal(rotationHz,12)
-  near(rotationHz*rotationStep,0.018)
+test('idle rotation completes a turn in 150 seconds at 24 updates per second', () => {
+  assert.equal(rotationHz,24)
+  near(rotationSpeed*150,2*Math.PI)
 })
 test('camera takes the shortest route and settles exactly even after a missed frame', () => {
   const start = {...home,yaw:179*rad}

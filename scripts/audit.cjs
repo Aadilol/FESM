@@ -20,9 +20,17 @@ async function run(browser) {
     }
   })
   const button = name => page.getByRole('button', { name, exact: true }).first()
+  const activeView = name => page.waitForFunction(view =>
+    document.querySelector('nav [aria-current]')?.textContent === view &&
+    !document.documentElement.dataset.motion, name)
   const press = key => page.keyboard.press(key)
   await page.goto(url + '#blocked')
   await button('Settings').click()
+  const motion = page.getByRole('switch',{name:'Globe motion'})
+  assert.equal(await motion.getAttribute('aria-checked'),'true')
+  await motion.click()
+  assert.equal(await motion.getAttribute('aria-checked'),'false')
+  await motion.click()
   await button('Dark').click()
   await press('Escape')
   assert.equal(await page.locator('main').getAttribute('data-dark'), 'true')
@@ -31,6 +39,7 @@ async function run(browser) {
   await page.goto(url)
   await page.getByRole('alert').waitFor()
   await press('2')
+  await activeView('Briefing')
   await press('Space')
   assert.match(await page.locator('.state').innerText(), /offline/i)
   assert.doesNotMatch(await page.locator('body').innerText(), /preparing your briefing/i)
@@ -41,6 +50,7 @@ async function run(browser) {
     await page.setViewportSize({ width, height })
     for (const [index, view] of ['Globe','Briefing','Topics','Emerging'].entries()) {
       await press(String(index + 1))
+      await activeView(view)
       await page.locator('#view-content').waitFor()
       assert.equal(await page.locator('nav [aria-current]').textContent(), view)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -48,9 +58,6 @@ async function run(browser) {
   }
   assert.equal(await page.locator('html[data-motion]').count(), 0)
   await page.emulateMedia({reducedMotion: 'no-preference'})
-  const activeView = name => page.waitForFunction(view =>
-    document.querySelector('nav [aria-current]')?.textContent === view &&
-    !document.documentElement.dataset.motion, name)
   await button('Briefing').click()
   await activeView('Briefing')
   await button('Internet conversations →').click()
@@ -79,6 +86,7 @@ async function run(browser) {
   assert.equal(await page.locator('.visit-trigger:visible').count(),0)
   assert.equal(await page.locator('.ranges').count(), 0)
   await press('1')
+  await activeView('Globe')
   await button('6h').click()
   await button('Expand Time Machine').click()
   await button('Replay options').click()

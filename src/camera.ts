@@ -1,8 +1,8 @@
 import { clamp, nearestAngle } from './geometry.ts'
 
 export type Pose = { yaw: number; pitch: number; zoom: number; projection: number }
-export const rotationHz = 12
-export const rotationStep = 0.018 / rotationHz
+export const rotationHz = 24
+export const rotationSpeed = Math.PI / 75 // One turn in 150 seconds.
 
 // Sample from elapsed time so missed frames never lengthen a flight.
 export function flight(from: Pose, destination: Pose) {
