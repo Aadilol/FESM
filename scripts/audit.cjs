@@ -69,6 +69,12 @@ async function run(browser) {
   await button('Story details').click()
   const title = page.locator('#story-detail-title')
   const expected = await title.textContent()
+  const dialog = page.locator('dialog.story-detail')
+  if (await dialog.getByRole('button',{name:'Timeline',exact:true}).isVisible()) {
+    await dialog.getByRole('button',{name:'Trace origin',exact:true}).click()
+    await dialog.locator('section[aria-label="Spread"]').waitFor()
+    await dialog.getByRole('button',{name:'Overview',exact:true}).click()
+  }
   await button('Share story').click()
   const link = await page.getByLabel('Copy this link').inputValue()
   assert.equal(new URL(link).origin, new URL(url).origin)

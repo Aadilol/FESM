@@ -7,6 +7,7 @@ import { type Moment } from './history.ts'
 import { elapsed, traceOrigin } from './origin.ts'
 import { topics, type Snapshot, type Conversation } from './topics.ts'
 import { stamp } from './TimeMachine.tsx'
+import { IntelligenceTabs, type IntelligenceView } from './Intelligence.tsx'
 import './origin.css'
 
 export type Session = {
@@ -62,7 +63,7 @@ export function TraceOrigin({ session, close, locate }: Props) {
       <div className="origin-inner">
         <div className="origin-top">
           <strong>
-            <b /> Trace origin
+            <b /> Story intelligence
           </strong>
           <span>
             {replay ? 'Replay' : 'As of'} · {stamp.format(snapshot.asOf)}
@@ -113,6 +114,7 @@ function Trail({
   snapshot: Snapshot
   locate: Props['locate']
 }) {
+  const [view, change] = useState<IntelligenceView>('Spread')
   const events = useMemo(() => traceOrigin(group, frames, snapshot), [group, frames, snapshot])
   const [index, set] = useState(0),
     [playing, play] = useState(false)
@@ -173,7 +175,7 @@ function Trail({
     setLimit(i + 1)
     play(true)
   }
-  const partial = events.slice(0, limit)
+  const partial = view === 'Spread' ? events.slice(0, limit) : events
   const gaps = frames.some((f, i) => i > 0 && f.asOf - frames[i - 1].asOf > 31 * 60000)
   return (
     <>
@@ -186,6 +188,28 @@ function Trail({
           {elapsed(partial.at(-1)!.elapsed)}
         </span>
       </div>
+      <IntelligenceTabs view={view} change={value => {play(false); change(value)}}/>
+      {view === 'Overview' && <div className="intelligence-copy">
+        <h3>Earliest post in this sample</h3>
+        <a href={events[0].post.url} target="_blank" rel="noreferrer">{events[0].post.title} ↗</a>
+        <p>{events[0].post.source} · {stamp.format(events[0].post.published)}</p>
+        <Button onClick={() => {jump(0); change('Spread')}}>Trace origin</Button>
+        <Button level="tertiary" onClick={() => locate(group)}>View on globe →</Button>
+      </div>}
+      {view === 'Timeline' && <div className="intelligence-copy">
+        {events.map(e => <button className="trace-entry" key={e.index} onClick={() => { jump(e.index); change('Spread') }}>
+          <small>{stamp.format(e.post.published)} · {e.post.source}</small>
+          <strong>{e.post.title}</strong>
+        </button>)}
+      </div>}
+      {view === 'Coverage' && <div className="intelligence-copy">
+        {feeds.map(feed => <details key={feed}>
+          <summary>{feed} · {events.filter(e => e.post.source === feed).length}</summary>
+          {events.filter(e => e.post.source === feed).map(e => <p key={e.index}><a href={e.post.url} target="_blank" rel="noreferrer">{e.post.title} ↗</a></p>)}
+        </details>)}
+      </div>}
+      {view === 'Perspectives' && <Narrative posts={events.map(e => e.post)} asOf={snapshot.asOf} expanded/>}
+      <div hidden={view !== 'Spread'}>
       <p className="prose">Follow the first observed post on each feed and see how coverage spread.</p>
       <div className="origin-plot">
         <div className="origin-axis">
@@ -365,7 +389,7 @@ function Trail({
           ))}
         </div>
       </div>
-      <Narrative posts={partial.map((e) => e.post)} asOf={snapshot.asOf} />
+      </div>
       <div className="prose">Timing alone can't show who influenced whom.</div>
       <Disclosure title="More">
         <p className="origin-note">

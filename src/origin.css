@@ -340,3 +340,9 @@
     padding-top: var(--cell);
   }
 }
+
+.origin .story-detail-tabs, .origin .intelligence-copy { padding: var(--two) 0; }
+.origin .intelligence-copy { font: var(--body)/1.45 var(--sans); text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+main .origin .trace-entry { display: grid; width: 100%; gap: var(--cell); padding: var(--two) 0; text-align: left; font: inherit; text-transform: none; border-bottom: 1px solid var(--line); }
+.origin .trace-entry small { font: var(--tag); }
+.origin .intelligence-copy a { color: var(--blue-1); }
