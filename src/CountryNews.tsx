@@ -363,9 +363,11 @@ export function CountryNews({
             <>
               {!headlines.length && (
                 <p>
-                  {allStories.size
-                    ? 'All matches are on the visible story cards.'
-                    : 'No matching stories. Clear filters or try 7D.'}
+                  {!allStories.size ? 'No matching stories. Clear filters or try 7D.'
+                    : mobile ? <Button level="tertiary" onClick={() => switchTab(true)}>
+                      {cards.length === 1 ? 'See matching story' : 'See matches'} · In view →
+                    </Button>
+                    : 'All matches are on the visible story cards.'}
                 </p>
               )}
               {headlines.slice(0, limit).map(({ id, report }, i) => (
@@ -394,7 +396,7 @@ export function CountryNews({
               <Disclosure title="How stories rank">
                 <p>
                   Top ranks events by significance. Latest uses the newest report per event.
-                  Events on the visible cards are excluded here.
+                  {mobile ? 'Stories under “In view” are excluded here.' : 'Events on the visible cards are excluded here.'}
                 </p>
                 <p>
                   Cross-border links compare event locations within 48 hours using shared headline
