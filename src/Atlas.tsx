@@ -132,7 +132,7 @@ export default function Atlas() {
   const [briefKey, setBriefKey] = useState<string>()
   function readBrief(g?: Conversation) {
     m.pause()
-    setBriefKey(g?.key)
+    setBriefKey(g?.key ?? '')
     changeTab('Briefing')
   }
   const [intro, showIntro] = useState(() =>
@@ -1131,11 +1131,7 @@ export default function Atlas() {
             </Tab>
             )
           })}
-          {!geographic && <Button className="explore-conversations" onClick={() => {
-            setPicker(true)
-            filter('')
-            setSearch(true)
-          }}>Explore conversations</Button>}
+          {!geographic && <Button className="explore-conversations" onClick={() => readBrief()}>Explore conversations</Button>}
         </div>
       )}
       {earth && (
