@@ -406,8 +406,20 @@ export default function Atlas() {
       }),
     [m.frames, m.start, m.end, selected, target, tracking],
   )
-  const relatedConversation = evolution && discovery.groups.find(group =>
-    group.stories.some(post => reportKey(post.url) === reportKey(evolution.report.url) && post.published <= evolution.at))
+  const relatedSnapshot = evolution && evolution.at < data.discovery.asOf
+    ? m.frames[frameAt(m.frames,evolution.at)] : data
+  const eventMatch = useMemo(() => {
+    if (!evolution || !relatedSnapshot || relatedSnapshot.discovery.asOf > evolution.at) return
+    const {report, story, at} = evolution
+    const reports = story?.shared?.reports ?? story?.reports ?? [report]
+    const urls = new Set(reports.filter(r => r.published <= at && r.seen <= at).map(r => reportKey(r.url)))
+    const groups = relatedSnapshot.discovery.groups
+    const exact = groups.find(g => g.stories.some(p => p.published <= at && urls.has(reportKey(p.url))))
+    if (exact) return {group:exact, inferred:false}
+    const match = report.eventId && groups.find(g => g.relatedEvents?.includes(report.eventId!))
+    if (match) return {group:match, inferred:true}
+  },[evolution,relatedSnapshot])
+  const relatedConversation = eventMatch?.group
   const progress = live ? 1 : (m.at - m.start) / (m.end - m.start || 1)
   function pick(i: number, g?: Conversation, mode = 'Globe') {
     if (i >= 0 && mode === 'Globe') {
@@ -1619,7 +1631,11 @@ export default function Atlas() {
         onClose={() => { setPicker(false); setSearch(false) }}
         onOpen={openSearchResult} onTrace={openTrace} />}
       {evolution && <EvolutionPanel onResumed={visit.openedEvent} key={evolution.report.url + evolution.at} {...evolution}
-        trace={relatedConversation ? () => openTrace(relatedConversation) : undefined}
+        inferred={eventMatch?.inferred}
+        trace={relatedConversation && relatedSnapshot ? () => setTrace({
+          snapshot:relatedSnapshot, frames:m.frames.filter(frame => frame.asOf <= evolution.at),
+          initial:relatedConversation, topic:-1, replay:!live || relatedSnapshot !== data
+        }) : undefined}
         narrative={relatedConversation && <Narrative
           posts={relatedConversation.stories.filter(post => post.published <= evolution.at)} asOf={evolution.at}/>}
         close={() => showEvolution(undefined)}

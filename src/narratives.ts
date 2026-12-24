@@ -1,5 +1,6 @@
 import { publisher } from './origin.ts'
-import type { Story } from './topics.ts'
+import type { Story as FeedStory } from './topics.ts'
+export type Story = Omit<FeedStory, 'source'> & { source:string }
 
 // These are cues in the text, never a stance attributed to the audience.
 const lenses = [

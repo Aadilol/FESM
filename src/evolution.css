@@ -114,3 +114,11 @@ main .evolution .evo-step {
   .story-detail h2 { font-size: 22px; }
   .story-detail :is(.evo-header, .story-detail-heading, .story-detail-tabs, section) { padding-inline: var(--two); }
 }
+
+.event-spread input { width: 100%; accent-color: var(--blue-1); }
+.event-spread .story-detail-actions, .event-spread ol { margin-top: var(--two); }
+main .story-detail-tabs .chip { padding-inline: var(--cell); }
+main .story-detail .narrative { width: 100%; margin: var(--two) 0; }
+main .story-detail .narrative :is(ul,ol) { padding: 0; }
+main .story-detail .narrative li::before, main .story-detail .narrative li::after { display: none; }
+main .story-detail .narrative select { max-width: 100%; }

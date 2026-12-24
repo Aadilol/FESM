@@ -2,12 +2,14 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { countries } from './geography.ts'
 import { milestones, type Evidence, type Milestone } from './evolution.ts'
 import { reportKey, type EventStory, type NewsReport } from './news.ts'
-import { Button, Link, Tab } from './UI.tsx'
+import { Button, Link } from './UI.tsx'
 import { stamp } from './TimeMachine.tsx'
 import { offline } from './pulse.ts'
 import { StoryCoverage } from './StoryCoverage.tsx'
 import { Share } from './Share.tsx'
 import { Media } from './Card.tsx'
+import { EventSpread, IntelligenceTabs, views, type IntelligenceView } from './Intelligence.tsx'
+import { Narrative } from './Narrative.tsx'
 import './evolution.css'
 
 export type StoryOptions = {
@@ -31,6 +33,7 @@ export function EvolutionButton({report, before, at, edition}: {report:NewsRepor
 
 type Props = StoryOptions & {
   onResumed: (id:string, at:number) => void
+  inferred?: boolean
   trace?: () => void
   narrative?: React.ReactNode
   report: NewsReport
@@ -39,13 +42,14 @@ type Props = StoryOptions & {
   rewind: (point: Evidence, at:number) => void
   frameFor: (point: Evidence) => number | undefined
 }
-export function EvolutionPanel({report, at, onResumed, resume, edition, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
+export function EvolutionPanel({report, at, inferred, onResumed, resume, edition, close, rewind, frameFor, story, trace, narrative, onCountry, pinned, onPin}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [view, setView] = useState<'Overview' | 'Timeline' | 'Coverage'>(resume ? 'Timeline' : 'Overview')
+  const [view, setView] = useState<IntelligenceView>(resume ? 'Timeline' : 'Overview')
   const [broken, failImage] = useState(false)
   const [isPinned, setPinned] = useState(!!pinned)
-  const timeline = !!trace || (!!report.eventId && !offline)
-  const coverage = !!story || !!narrative
+  const tracked = !!report.eventId && !offline
+  const available = views.filter(name => name === 'Overview' || name === 'Coverage' ||
+    (name === 'Perspectives' ? tracked || !!narrative : tracked || !!trace))
   const image = report.image ?? story?.reports.find(item => item.image)?.image
   useEffect(() => { dialog.current?.showModal() }, [])
   function closePanel() { dialog.current?.close() }
@@ -54,24 +58,21 @@ export function EvolutionPanel({report, at, onResumed, resume, edition, close, r
     onClose={close} onClick={event => { if (event.target === dialog.current) closePanel() }}>
     <div>
       <div className="evo-header">
-        <span>Story details</span>
+        <span>Story intelligence</span>
         <Button level="tertiary" autoFocus onClick={closePanel}>Close</Button>
       </div>
       <div className="story-detail-heading">
         <p>{country(report.code)} · {report.source} · {stamp.format(report.published)}</p>
         <h2 id="story-detail-title">{report.title}</h2>
       </div>
-      {(timeline || coverage) && <div className="story-detail-tabs" role="group" aria-label="Story view">
-        <Tab aria-pressed={view === 'Overview'} onClick={() => setView('Overview')}>Overview</Tab>
-        {timeline && <Tab aria-pressed={view === 'Timeline'} onClick={() => setView('Timeline')}>Timeline</Tab>}
-        {coverage && <Tab aria-pressed={view === 'Coverage'} onClick={() => setView('Coverage')}>Coverage</Tab>}
-      </div>}
+      <IntelligenceTabs view={view} change={setView} available={available}/>
       {view === 'Overview' && <section>
         {image && !broken && <div className="story-detail-media"><Media url={image} fail={() => failImage(true)}/></div>}
         {story && <p>{count(story.reports.length, 'report')} · {count(story.publishers, 'publisher')}</p>}
         {report.context && <p>{report.context}</p>}
         <div className="story-detail-actions">
           <Link className="action primary" href={report.url}>Read original article ↗</Link>
+          {(tracked || trace) && <Button onClick={() => setView('Spread')}>Trace origin</Button>}
           <Share edition={edition} title={report.title} country={report.code} story={report.url} />
           {onCountry && <Button level="tertiary" onClick={() => { closePanel(); onCountry() }}>Explore country →</Button>}
           {onPin && <Button level="tertiary" aria-pressed={isPinned} onClick={() => {
@@ -80,20 +81,20 @@ export function EvolutionPanel({report, at, onResumed, resume, edition, close, r
           }}>{isPinned ? 'Unpin story' : 'Pin story'}</Button>}
         </div>
       </section>}
-      {view === 'Timeline' && <section aria-label="Timeline">
-        {trace && <Button onClick={() => { closePanel(); trace() }}>Trace conversation →</Button>}
-        {report.eventId && !offline && <StoryTimeline onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
+      {view !== 'Overview' && <section aria-label={view}>
+        {view === 'Timeline' && <Button onClick={() => setView('Spread')}>Trace origin</Button>}
+        {view === 'Coverage' && story && <StoryCoverage story={story}/>}
+        {tracked && (view !== 'Coverage' || !story) && <StoryTimeline view={view} onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
           rewind={(point, time) => { closePanel(); rewind(point, time) }}/>}
-      </section>}
-      {view === 'Coverage' && <section aria-label="Coverage">
-        {story && <StoryCoverage story={story}/>}
-        {narrative}
+        {view === 'Perspectives' && narrative && <><h3>{inferred ? 'Possible related conversation' : 'Related conversation'}</h3>{narrative}</>}
+        {trace && <><p>{inferred ? 'Possible match based on similar headlines. These posts may describe a different event.' : 'A conversation links to coverage of this event.'}</p>
+          <Button onClick={() => { closePanel(); trace() }}>Trace conversation →</Button></>}
       </section>}
     </div>
   </dialog>
 }
 
-function StoryTimeline({report, at, rewind, frameFor, resume, onResumed}: Pick<Props, 'onResumed' | 'resume' | 'report' | 'at' | 'rewind' | 'frameFor'>) {
+function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: Pick<Props, 'onResumed' | 'resume' | 'report' | 'at' | 'rewind' | 'frameFor'> & {view: IntelligenceView}) {
   const [steps, setSteps] = useState<Milestone[]>()
   const [failed, fail] = useState(false)
   const [attempt, retry] = useState(0)
@@ -118,6 +119,7 @@ function StoryTimeline({report, at, rewind, frameFor, resume, onResumed}: Pick<P
     }).catch(() => {if (!controller.signal.aborted) fail(true)})
     return () => controller.abort()
   }, [report.eventId,at,attempt])
+  const rows = steps?.flatMap(step => step.reports) ?? []
   const last = steps?.at(-1)
   const total = steps?.reduce((sum,s) => sum+s.reports.length,0) ?? 0
   const minutes = steps && last ? Math.floor((last.through - steps[0].lead.published)/60000) : 0
@@ -126,9 +128,16 @@ function StoryTimeline({report, at, rewind, frameFor, resume, onResumed}: Pick<P
   const ordered = sortLatest ? steps?.slice().reverse() : steps
   return <>
         <p className="evo-label">Through {stamp.format(at)}</p>
+        {view === 'Spread' && (failed || (steps && !last)) && report.published <= at &&
+          <p>Only the selected article is available here. Earlier coverage is unverified. <Link href={report.url}>{report.source} · {stamp.format(report.published)} ↗</Link></p>}
         {failed ? <p role="alert">Couldn’t load this event. <Button onClick={() => retry(attempt+1)}>Try again</Button></p>
           : !steps ? <p role="status" className="loading">Loading reports <b/></p>
           : !last ? <p>No matching reports remain for this time. Reopen the story on the live globe.</p>
+          : view === 'Spread' ? <EventSpread rows={rows} frameFor={frameFor} rewind={rewind}/>
+          : view === 'Perspectives' ? new Set(rows.map(r => r.source)).size < 2
+            ? <p>Only one source so far. Comparing perspectives requires at least two.</p>
+            : <><h3>Reporting by publisher</h3><p>These patterns describe headline wording, not publisher intent.</p><Narrative posts={rows} asOf={at} expanded/></>
+          : view === 'Coverage' ? rows.map(r => <p key={r.url}><Link href={r.url}>{r.source} · {r.title} ↗</Link></p>)
           : <>
           <div className="evo-stats">
             <span>{count(total,'report')}</span>
