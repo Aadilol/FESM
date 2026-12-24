@@ -76,10 +76,24 @@ export function VisitPanel({visit, openStory, explore, inline}: {
     !baseline ? 'Your first visit is saved. Come back later to see which stories changed.' :
     current.at - baseline.at > week ? 'Showing the last seven days of available news.' :
     'Since ' + stamp.format(baseline.at) + ' on this browser.'
+  const preview = items.slice(0, 3)
+  const changes = conversations.slice(0, 3 - preview.length)
   return <>
-    <button className={inline ? "visit-trigger visit-inline" : "visit-trigger"} aria-haspopup="dialog" aria-label={label + ', ' + total + ' updates'}
+    {inline && <section className="visit-preview" aria-label={label}>
+      <h2>{label}</h2>
+      <p>{ready && baseline && current && !blocked && !total ? 'You’re caught up. No significant changes since ' + stamp.format(baseline.at) + '.' : intro}</p>
+      {preview.map(item => <button key={item.id} onClick={() => openStory(item.lead.code,item.lead.url)}>
+        <small>{item.status} · {name(item.lead.code)}</small>
+        <strong>{item.lead.title} →</strong>
+      </button>)}
+      {changes.map(({group,delta,promoted}) => <button key={group.key} onClick={() => explore(group)}>
+        <small>Conversation · {promoted ? 'Now strong' : delta > 0 ? 'Picking up' : 'Slowing down'}</small>
+        <strong>{group.name} →</strong>
+      </button>)}
+    </section>}
+    <button className={inline ? "visit-trigger visit-inline" : "visit-trigger"} aria-haspopup="dialog" aria-label={inline ? undefined : label + ', ' + total + ' updates'}
       title={label} onClick={() => { choose('All'); more(8); show(true); dialog.current?.showModal() }}>
-      <Newspaper size={16} aria-hidden="true"/><span>{label}</span>
+      <Newspaper size={16} aria-hidden="true"/><span>{inline ? total ? 'View all updates' : 'How updates work' : label}</span>
       {!!total && <b>{total}</b>}
     </button>
     <dialog className="visit-sheet" ref={dialog} aria-labelledby="visit-heading" onClose={() => show(false)}

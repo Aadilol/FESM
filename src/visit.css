@@ -60,3 +60,15 @@ main .visit-story { display: block; text-align: left; font: 600 18px/1.3 var(--s
   main.globe-screen .map-mode { left: calc(50% - 18px); }
   main.globe-screen .map-mode button.chip { padding-inline: 4px; }
 }
+
+.visit-preview { padding-top: var(--cell); }
+main .visit-preview h2 { font: 600 var(--headline)/1.2 var(--sans); }
+main .visit-preview p { margin: var(--cell) 0; font: var(--compact)/1.4 var(--sans); }
+main .visit-preview button {
+  display: grid; gap: var(--cell); width: 100%; padding: var(--two) 0;
+  text-align: left; text-transform: none; letter-spacing: normal;
+  border-top: 1px solid var(--line); white-space: normal; overflow-wrap: anywhere;
+}
+main .visit-preview small { font: var(--tag); color: var(--ink-2); }
+main .visit-preview strong { font: 600 var(--body)/1.3 var(--sans); }
+main .visit-preview button:hover strong { color: var(--blue-1); }
