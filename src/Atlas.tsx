@@ -26,7 +26,7 @@ import { TraceOrigin, type Session } from './TraceOrigin.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { frameAt, trackConversation, hour, historyGap } from './history.ts'
 import { topics, type Cluster, type Conversation } from './topics.ts'
-import { usePulse, offline, emptySnapshot } from './pulse.ts'
+import { usePulse, useVisible, offline, emptySnapshot } from './pulse.ts'
 import { VisitPanel, useVisit } from './Visit.tsx'
 import { useTimeMachine } from './TimeMachine.tsx'
 import { newsTiles } from './topicTiles.ts'
@@ -150,9 +150,11 @@ export default function Atlas() {
   }
   const [picker, setPicker] = useState(false)
   const [trace, setTrace] = useState<Session>()
+  const visiblePage = useVisible()
   const pulse = usePulse(!!trace),
     m = useTimeMachine(live && !trace, incoming?.hours),
     data = live ? pulse.data : (m.moment ?? emptySnapshot)
+  const awaitingPulse = live && !pulse.data.asOf && !offline
   const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
   const { clusters, discovery, asOf } = data
   const geographic = earthMode && tab === 'Globe'
@@ -343,6 +345,7 @@ export default function Atlas() {
       ),
     [clusters, pulse.data.media, bad],
   )
+  const searchPosts = useMemo(() => search ? pool.map(entry => entry.post) : [], [search, pool])
   const deck = useRef<HTMLElement>(null)
   const deckPointer = useRef(false)
   const [storyIndex, setStoryIndex] = useState(0)
@@ -357,6 +360,7 @@ export default function Atlas() {
     )
     .join(',')
   const cards = useMemo(() => {
+    if (geographic || directory) return []
     const visible = new Set(visibleIds.split(',').map(Number))
     const choices = target
       ? (group?.stories ?? []).map(
@@ -373,7 +377,7 @@ export default function Atlas() {
     const left = entries.splice(0, Math.ceil(entries.length / 2)).sort(byY)
     entries.sort(byY)
     return left.flatMap((entry, i) => (entries[i] ? [entry, entries[i]] : [entry]))
-  }, [pool, page, current, group, target, mobile, focus, cardRows, visibleIds, asOf])
+  }, [geographic, directory, pool, page, current, group, target, mobile, focus, cardRows, visibleIds, asOf])
   const shownStory = Math.min(storyIndex, Math.max(0, cards.length - 1))
   function moveStory(index: number) {
     const rail = deck.current
@@ -522,6 +526,7 @@ export default function Atlas() {
   }, [])
   useEffect(() => {
     if (
+      !visiblePage || evolution ||
       (geographic && (flat || area || activeCountry >= 0 || zoom > 1)) ||
       hover >= 0 ||
       trace ||
@@ -535,20 +540,20 @@ export default function Atlas() {
       return
     const id = setInterval(() => step((t) => t + 1), 1000 / 12)
     return () => clearInterval(id)
-  }, [geographic, flat, area, zoom, activeCountry, hover, trace, paused, directory, live, held, settings, search])
+  }, [visiblePage, evolution, geographic, flat, area, zoom, activeCountry, hover, trace, paused, directory, live, held, settings, search])
   useEffect(() => {
     if (!tick) return
     if (activeCountry < 0 && !focus && !touch.current.size && tick % 4 === 0)
       camera(([y, p]) => [y + 0.006, p])
   }, [tick])
   useEffect(() => {
-    if (trace || hover >= 0 || !live || held || paused || settings || search || directory)
+    if (!visiblePage || evolution || geographic || trace || hover >= 0 || !live || held || paused || settings || search || directory)
       return
     const timer = setInterval(() => {
       setPage((p) => p + 1)
     }, 10000)
     return () => clearInterval(timer)
-  }, [hover, trace, live, held, paused, settings, search, tab, selected])
+  }, [visiblePage, evolution, geographic, hover, trace, live, held, paused, settings, search, tab, selected])
   useEffect(() => {
     if (keepView.current) {
       keepView.current = false
@@ -667,6 +672,21 @@ export default function Atlas() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  const [rendererVersion, resetRenderer] = useState(0)
+  useEffect(() => {
+    const el = canvas.current!
+    const lost = (event: Event) => event.preventDefault()
+    const restored = () => {
+      batch.current = null
+      resetRenderer(version => version + 1)
+    }
+    el.addEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    return () => {
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+    }
+  }, [])
   useLayoutEffect(() => {
     const el = canvas.current!
     batch.current ??= squares(el)
@@ -691,6 +711,7 @@ export default function Atlas() {
   }, [
     earth,
     flat,
+    rendererVersion,
     leftClosed,rightClosed,
     w,
     h,
@@ -853,9 +874,9 @@ export default function Atlas() {
         } as React.CSSProperties
       }
     >
-      {tab === 'Globe' && (geographic || !focus) &&
+      {tab === 'Globe' && (geographic || !focus || awaitingPulse) &&
         <h1 className="sr-only">{geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe'}</h1>}
-      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe') : tab} · {live ? 'Live view' : 'Historical view'}</span>
+      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe') : tab} · {live ? offline ? 'Saved snapshot' : pulse.error ? (pulse.data.asOf ? 'Cached view' : 'Offline') : sourceLabel : 'Historical view'}</span>
       <a className="skip-control" href="#view-content" onClick={event => {
         const view = document.getElementById('view-content')
         if (!view) return
@@ -1043,7 +1064,7 @@ export default function Atlas() {
           <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={focusReport}/>}
         <Help view={geographic ? 'News' : tab === 'Topics' && lens === 'Compare' ? 'Compare' : tab} />
       </div>
-      {live && !pulse.loaded && !pulse.ready && !pulse.error && !offline && (
+      {awaitingPulse && !pulse.error && (
         <div className="tip" role="status">
           <span className="loading">
             Loading posts <b />
@@ -1052,12 +1073,13 @@ export default function Atlas() {
           </span>
         </div>
       )}
-      {live && !pulse.data.asOf && pulse.error && (
+      {awaitingPulse && pulse.error && (
         <div className="tourbox" role="alert">
-          Couldn’t load posts. <Button onClick={pulse.refresh}>Retry</Button>
+          Couldn’t load posts. <Button onClick={() => { pulse.refresh(); if (m.error) m.retry() }}>Retry</Button>
         </div>
       )}
-      {intro && tab === 'Globe' && live && !!pulse.data.asOf && !trace && !settings && !search && !notice && (
+      {!awaitingPulse && <>
+      {intro && tab === 'Globe' && live && !trace && !settings && !search && !notice && (
         <aside className="welcome" aria-labelledby="welcome-title">
           <h2 id="welcome-title">Explore FESM</h2>
           <p>{geographic
@@ -1516,6 +1538,7 @@ export default function Atlas() {
           }}
         />
       )}
+      </>}
       {trace && (
         <TraceOrigin
           session={trace}
@@ -1532,7 +1555,7 @@ export default function Atlas() {
       )}
       <Timeline
         m={m}
-        count={timelineCount}
+        count={awaitingPulse ? {unit: 'post'} : timelineCount}
         chartLabel={tab === 'Globe' && target ? 'Matching posts · per hour' :
           tab === 'Globe' && focus ? 'Topic posts · per hour' : 'Archive activity · posts per hour'}
         live={live}
@@ -1580,7 +1603,7 @@ export default function Atlas() {
         </section>
       )}
       {search && <SearchPalette panelRef={searchPanel} data={data} reports={pulse.data.news ?? []}
-        posts={pool.map(entry => entry.post)} picker={picker} query={query} onQuery={filter}
+        posts={searchPosts} picker={picker} query={query} onQuery={filter}
         onToggle={() => { setPicker(!picker); filter('') }}
         onClose={() => { setPicker(false); setSearch(false) }}
         onOpen={openSearchResult} onTrace={openTrace} />}

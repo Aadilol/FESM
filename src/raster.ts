@@ -54,9 +54,8 @@ export function paint(
   for (let y = 0; y < h; y += c) rect(0, y, w, 1, grid, y % (c * 8) ? 0.44 : 1)
   regions?.clear()
   const points = project(yaw, pitch, locations)
-  const active = clusters.map(
-    (t) => Math.log1p(t.score) / Math.log1p(Math.max(...clusters.map((g) => g.score), 1)),
-  )
+  const peak = Math.log1p(Math.max(...clusters.map(t => t.score), 1))
+  const active = clusters.map(t => Math.log1p(t.score) / peak)
   const hits = new Map<number, number>()
   const key = (x: number, y: number) => y * 10000 + x
   if (!topicsView) {
