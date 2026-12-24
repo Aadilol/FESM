@@ -88,7 +88,7 @@ const units = land.resolution / rad
 let footprint: {half:number; pitch:number; atlas:Float64Array} | undefined
 const votes = new Uint8Array(256)
 const ids = new Uint8Array(samples)
-export function globeCoverage(half:number, pitch:number, yaw:number, levels:Uint8Array) {
+export function globeCoverage(half:number, pitch:number, yaw:number) {
   const side = 2*half
   if (!footprint || footprint.half !== half || footprint.pitch !== pitch) {
     const atlas = new Float64Array(side*side*samples)
@@ -111,7 +111,7 @@ export function globeCoverage(half:number, pitch:number, yaw:number, levels:Uint
   const shift = (yaw*units)%width
   return (i:number,j:number) => {
     const start = ((j+half)*side+i+half)*samples
-    let dominant = 0, landCount = 0, covered = 0, busy = 0
+    let dominant = 0, landCount = 0
     for (let k=0; k<samples; k++) {
       const pos = atlas[start+k]
       const row = Math.floor(pos/width)*width
@@ -119,11 +119,10 @@ export function globeCoverage(half:number, pitch:number, yaw:number, levels:Uint
       if (!id) continue
       if (++votes[id] > votes[dominant]) dominant = id
       landCount++
-      if (levels[id]) covered++
-      if (levels[id] > 1) busy++
     }
     for (const id of ids) votes[id] = 0
-    return {id:dominant, land:landCount/samples, covered:covered/samples, busy:busy/samples}
+    // Sample for identity only. Each square is either ocean or one country.
+    return landCount > samples/2 ? dominant : 0
   }
 }
 

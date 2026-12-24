@@ -66,10 +66,8 @@ export function paint(
   if (!topicsView) {
     const half = r / c
     const unfolding = earth && projection > 0 && projection < 1
-    const levels = new Uint8Array(256)
-    if (earth) for (const [id, items] of earth) levels[id] = Math.min(2,items.length)
     const coverage = earth && !l.flat && !unfolding && half <= 76
-      ? globeCoverage(half, pitch, yaw, levels) : undefined
+      ? globeCoverage(half, pitch, yaw) : undefined
     const cells = clusters.map(() => [] as { x: number; y: number; d: number }[])
     const borders = new Map<number, number>()
     for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++) {
@@ -86,26 +84,18 @@ export function paint(
           x = cx + i * c,
           y = cy + j * c
         if (earth) {
-          const area = coverage?.(i,j)
-          const id = area ? area.id : morph ? morph.sample(u,yaw) : row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
-          borders.set(key(x, y), area && area.land < .5 ? 0 : id)
+          const id = coverage ? coverage(i,j) : morph ? morph.sample(u,yaw) : row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
+          borders.set(key(x, y), id)
           if (!id) {
             rect(x, y, c, c, blue[0], 0.34)
             continue
           }
           const count = earth.get(id)?.length ?? 0
           const level = count > 1 ? 3 : count ? 2 : 1
-          if (area) {
-            // Blend flat cell colors by the fraction of land at each activity level.
-            if (area.land < 1) rect(x,y,c,c,blue[0],.34)
-            rect(x,y,c,c,blue[1],area.land)
-            if (area.covered) rect(x,y,c,c,blue[2],area.covered)
-            if (area.busy) rect(x,y,c,c,blue[3],area.busy)
-          } else rect(x, y, c, c, blue[level])
-          const line = .23 * (area?.land ?? 1)
-          rect(x, y, c, 1, paper, line)
-          rect(x, y, 1, c, paper, line)
-          if (count && (!area || area.land >= .5)) {
+          rect(x, y, c, c, blue[level])
+          rect(x, y, c, 1, paper, .23)
+          rect(x, y, 1, c, paper, .23)
+          if (count) {
             hits.set(key(x, y), id)
             if (regions && !regions.has(id)) regions.set(id, [])
             regions?.get(id)?.push([x, y, Math.min(3, level + 1)])
