@@ -169,7 +169,7 @@ export function CountryNews({
   const rail = balancedRail(visible, stories, capacity + 6)
   const choices = rail.map(id => stories.get(id)![0])
   if (pinned) choices.unshift(pinned)
-  const { cards, headlines } = splitHeadlines(index, rightClosed ? [] : choices, capacity)
+  const { cards, headlines, inView: visibleCards } = splitHeadlines(index, rightClosed ? [] : choices, capacity)
   const localTab = mobile && inView && !rows
   const empty = <p className="view-empty">{asOf ? 'No matches in view. Rotate the globe or choose World.' : 'Waiting for a snapshot.'}</p>
   const deck = !rows && cards.length > 0 ? (
@@ -371,7 +371,7 @@ export function CountryNews({
                     : 'All matches are on the visible story cards.'}
                 </p>
               )}
-              {headlines.slice(0, limit).map(({ id, report }, i) => (
+              {headlines.slice(0, limit).map(({ id, report, event }, i) => (
                 <button
                   key={report.url}
                   title={report.source + ' · ' + report.category}
@@ -383,6 +383,7 @@ export function CountryNews({
                   onClick={() => openHeadline(id, report.url)}
                 >
                   <small>
+                    {visibleCards.has(event) && <span className="visible-card-label">In view · </span>}
                     {String(i + 1).padStart(2, '0')} · {countries[id].name} ·{' '}
                     {ageText(report.published, asOf)}
                   </small>
@@ -397,7 +398,7 @@ export function CountryNews({
               <Disclosure title="How stories rank">
                 <p>
                   Top ranks events by significance. Latest uses the newest report per event.
-                  {mobile ? 'Stories under “In view” are excluded here.' : 'Events on the visible cards are excluded here.'}
+                  “In view” marks events also shown on the cards. Rotating the globe keeps this ranking in place.
                 </p>
                 <p>
                   Cross-border links compare event locations within 48 hours using shared headline

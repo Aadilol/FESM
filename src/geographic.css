@@ -768,3 +768,5 @@ main .news-panel .country-story small {
   color: var(--ink-2);
   text-transform: none;
 }
+
+.global-row .visible-card-label { color: var(--blue-1); font-weight: 600; }
