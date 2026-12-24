@@ -1,0 +1,71 @@
+// Local-only integration checks. See AUDIT.md for the isolated test dependencies.
+const { chromium } = require('playwright-core')
+const assert = require('node:assert/strict')
+const url = 'http://127.0.0.1:8081/'
+
+async function run(browser) {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  page.setDefaultTimeout(10000)
+  const failures = []
+  page.on('pageerror', error => failures.push(error.message))
+  // Exercise text-only fallbacks without contacting image hosts or sharing anything.
+  await page.route(/^https:/, route => route.abort())
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined })
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    if (location.hash === '#blocked') {
+      Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage denied', 'SecurityError') }
+      })
+    }
+  })
+  const button = name => page.getByRole('button', { name, exact: true }).first()
+  const press = key => page.keyboard.press(key)
+  await page.goto(url + '#blocked')
+  await button('Settings').click()
+  await button('Dark').click()
+  await press('Escape')
+  assert.equal(await page.locator('main').getAttribute('data-dark'), 'true')
+
+  await page.route('**/api/**', route => route.fulfill({ status: 503, body: '{}' }))
+  await page.goto(url)
+  await page.getByRole('alert').waitFor()
+  await press('2')
+  await press('Space')
+  assert.match(await page.locator('.state').innerText(), /offline/i)
+  assert.doesNotMatch(await page.locator('body').innerText(), /preparing your briefing/i)
+  await page.unroute('**/api/**')
+  await button('Retry').click()
+  await page.locator('.daily-head').waitFor()
+  for (const [width, height] of [[320,568], [390,844], [667,375], [768,1024], [1366,768]]) {
+    await page.setViewportSize({ width, height })
+    for (const [index, view] of ['Globe','Briefing','Topics','Emerging'].entries()) {
+      await press(String(index + 1))
+      await page.locator('#view-content').waitFor()
+      assert.equal(await page.locator('nav [aria-current]').textContent(), view)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+  }
+  await page.locator('.emerging-list li button').first().click()
+  await page.locator('.emerging-detail').waitFor()
+  await press('Escape')
+  await page.locator('.emerging-detail').waitFor({ state:'hidden' })
+  await press('2')
+  await page.locator('.edition-options summary').click()
+  await page.locator('#daily-archive').selectOption({index:2})
+  await button('Story details').click()
+  const title = page.locator('#story-detail-title')
+  const expected = await title.textContent()
+  await button('Share story').click()
+  const link = await page.getByLabel('Copy this link').inputValue()
+  assert.equal(new URL(link).origin, new URL(url).origin)
+  assert.ok(new URL(link).searchParams.has('feature'))
+  await page.goto(link)
+  assert.equal(await title.textContent(), expected)
+  assert.deepEqual(failures, [])
+  console.log('Storage denial, outage recovery, 20 viewport/view checks, Escape and edition sharing passed')
+}
+
+chromium.launch({channel:'chrome'}).then(async browser => {
+  try { await run(browser) } finally { await browser.close() }
+}).catch(error => { console.error(error); process.exitCode = 1 })
