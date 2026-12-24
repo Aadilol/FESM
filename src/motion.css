@@ -52,3 +52,15 @@ html[data-motion=brief][data-direction=backward]::view-transition-new(briefing-p
 
 /* Anchors use the final projection. Keep them off the moving surface until it settles. */
 main[data-unfolding=true] .geo-pin { visibility: hidden; }
+
+/* These edges are sampled on the same frame as the map radius. */
+main.earth-view > .geo-index.news-panel { transform: translateX(var(--left-slide)); }
+main.earth-view > :is(.press-deck, .in-view-title, .view-empty) { transform: translateX(var(--right-slide)); }
+main .restore-global { animation: enter var(--ui); }
+main .press-deck .press-card { animation: reveal-story 160ms steps(6); }
+main .slot .card { animation: reveal-story 160ms steps(6); }
+main .slot:nth-child(even) .card { --story-clip: inset(0 100% 0 0); }
+@keyframes reveal-story {
+  from { clip-path: var(--story-clip, inset(0 0 0 100%)); }
+  to { clip-path: inset(0); }
+}

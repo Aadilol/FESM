@@ -4,7 +4,7 @@ import { CountryBrief } from './CountryBrief.tsx'
 import { countryBrief } from './countryBrief.ts'
 import { Media } from './Card.tsx'
 import { Clock, ageText, useAge } from './pulse.ts'
-import { useContext, useMemo, useEffect, useState, useRef } from 'react'
+import { useContext, useMemo, useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { countries } from './geography.ts'
 import { localPerspective, areas, type Area } from './regions.ts'
 import {
@@ -170,11 +170,43 @@ export function CountryNews({
   const choices = rail.map(id => stories.get(id)![0])
   if (pinned) choices.unshift(pinned)
   const { cards, headlines, inView: visibleCards } = splitHeadlines(index, rightClosed ? [] : choices, capacity)
+  const deckRef = useRef<HTMLElement>(null)
+  const positions = useRef(new Map<Element,number>())
+  const order = cards.map(item => item.lead.url).join('\n')
+  useLayoutEffect(() => {
+    const next = new Map<Element,number>()
+    for (const card of deckRef.current?.querySelectorAll('button') ?? []) {
+      const previous = positions.current.get(card)
+      next.set(card,card.offsetTop)
+      if (previous !== undefined && previous !== card.offsetTop) {
+        card.animate([{transform:'translateY('+(previous-card.offsetTop)+'px)'},{transform:'translateY(0)'}],
+          {duration:200,easing:'ease-out'})
+      }
+    }
+    positions.current = next
+  },[order, mobile, rightClosed, country])
+
+  // Restore keyboard focus to the counterpart after the panel has moved.
+  const leftToggle = useRef<HTMLButtonElement>(null)
+  const rightToggle = useRef<HTMLButtonElement>(null)
+  const pending = useRef<'left'|'right' | null>(null)
+  function toggle(side:'left'|'right') {
+    pending.current = side
+    preview(-1)
+    if (side === 'left') fold(!folded)
+    else hideView(!rightClosed)
+  }
+  useLayoutEffect(() => {
+    if (!pending.current) return
+    const toggle = pending.current === 'left' ? leftToggle : rightToggle
+    if (document.activeElement === document.body) toggle.current?.focus({preventScroll:true})
+    pending.current = null
+  },[folded,rightClosed])
   const localTab = mobile && inView && !rows
   const empty = <p className="view-empty">{asOf ? 'No matches in view. Rotate the globe or choose World.' : 'Waiting for a snapshot.'}</p>
   const deck = !rows && cards.length > 0 ? (
     <Clock.Provider value={asOf}>
-      <aside className="press-deck" aria-label="Stories in view">
+      <aside ref={deckRef} className="press-deck" aria-label="Stories in view">
         {cards.slice(0, capacity).map((story, i) => {
           const id = countries.findIndex(c => c.code === story.lead.code)
           return <PressCard key={story.lead.url} story={story} featured={i === 0} pinned={story === pinned}
@@ -192,7 +224,8 @@ export function CountryNews({
       {folded ? (
         <button
           className="restore-global"
-          onClick={() => fold(false)}
+          ref={leftToggle}
+          onClick={() => toggle('left')}
           aria-label="Expand Global Headlines"
         >
           +<span>Global headlines</span>
@@ -228,7 +261,7 @@ export function CountryNews({
                   </Chip>
                 </div>
               ) : (
-                <PanelTitle global collapse={()=>{preview(-1);fold(true)}}/>
+                <PanelTitle global control={leftToggle} collapse={()=>toggle('left')}/>
               )}
               {!localTab && (
                 <div className="head-tabs">
@@ -437,18 +470,18 @@ export function CountryNews({
       {!mobile && briefing && <aside className="geo-index country-dossier">{briefing}</aside>}
       {!mobile && !rows && (
         <>
-          {rightClosed?<button className="restore-global restore-view" aria-label="Expand In View" onClick={()=>hideView(false)}>+<span>In view</span></button>:<>
-          <div className="in-view-title"><PanelTitle collapse={()=>{preview(-1);hideView(true)}}/></div>
+          {rightClosed?<button className="restore-global restore-view" aria-label="Expand In View" ref={rightToggle} onClick={()=>toggle('right')}>+<span>In view</span></button>:<>
+          <div className="in-view-title"><PanelTitle control={rightToggle} collapse={()=>toggle('right')}/></div>
           {deck ?? empty}</>}
         </>
       )}
     </>
   )
 }
-function PanelTitle({global=false,collapse}:{global?:boolean;collapse:()=>void}) {
+function PanelTitle({global=false,control,collapse}:{global?:boolean;control:React.Ref<HTMLButtonElement>;collapse:()=>void}) {
   return <div className="head-title">
     <h2>{global ? 'Global headlines' : 'In view'}</h2>
-    <button aria-label={global ? 'Collapse Global Headlines' : 'Collapse In View'} onClick={collapse}>−</button>
+    <button ref={control} aria-label={global ? 'Collapse Global Headlines' : 'Collapse In View'} onClick={collapse}>−</button>
   </div>
 }
 function Picture({ story }: { story: EventStory }) {

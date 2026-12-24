@@ -10,7 +10,7 @@ import './geographic.css'
 
 export function Geographic({
   area, changeArea, publishers,
-  rightClosed,hideView,
+  panelSpace, rightClosed,hideView,
   folded,
   fold,
   headline,
@@ -39,6 +39,7 @@ export function Geographic({
   area?: Area
   changeArea: (value?: Area) => void
   publishers?: Map<string, Set<string>>
+  panelSpace: {left:number;right:number}
   rightClosed:boolean
   hideView:(v:boolean)=>void
   folded: boolean
@@ -82,9 +83,11 @@ export function Geographic({
   const split = mobile && w >= 560 && h <= 500
   const mapWidth = split ? w / 2 : w
   const inset = mobile ? 4 : Math.min(288, w * 0.25 - 24) + 24
+  const leftEdge = mobile || country > 0 ? inset : panelSpace.left
+  const rightEdge = mobile || country > 0 ? inset : panelSpace.right
   const inside = (x: number, y: number) =>
-    x >= (folded ? 56 : inset) &&
-    x < mapWidth - (rightClosed?64:country > 0 && city ? 4 : inset) &&
+    x >= leftEdge &&
+    x < mapWidth - (country > 0 && city ? 4 : rightEdge) &&
     y >= (mobile ? 144 : 112) &&
     y < (split ? h - 72 : mobile ? h * 0.61 - 48 : h - 144)
   const visible = new Set(pins.filter((p) => inside(p.x, p.y)).map((p) => p.id))
@@ -119,7 +122,7 @@ export function Geographic({
         .sort(([, a], [, b]) => Number(b.name === city) - Number(a.name === city))
         .map(([key, p]) => {
           const width = p.name.length * 8 + 48
-          const left = p.x + width > mapWidth - (rightClosed?64:inset) ? p.x - width : p.x
+          const left = p.x + width > mapWidth - rightEdge ? p.x - width : p.x
           if (taken.some(([x, y, d]) => Math.abs(y - p.y) < 40 && x + d > left && left + width > x))
             return null
           taken.push([left, p.y, width])
@@ -153,14 +156,13 @@ export function Geographic({
           // Keep the full 40px button reachable. Suppressed countries remain in the regional list.
           if (occupied.some(([px,py])=>Math.abs(px-x)<40 && Math.abs(py-y)<40)) return null
           occupied.push([x,y])
-          const edge = mobile ? 4 : Math.min(288, w * 0.25 - 24) + 24
           const label =
             (mobile || name(id).length > 16 ? countries[id].code : name(id)) + ' · ' + list.length
           const width = label.length * 8 + 32
           const left = [x, x - width].find(
             (start) =>
-              start >= (folded ? 56 : edge) &&
-              start + width < mapWidth - (rightClosed?64:edge) &&
+              start >= leftEdge &&
+              start + width < mapWidth - rightEdge &&
               taken.every(([a, b, d]) => Math.abs(b - y) >= 36 || a + d < start || start + width < a) &&
               pins.every(
                 (p) =>

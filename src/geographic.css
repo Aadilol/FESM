@@ -710,8 +710,6 @@ main .restore-global {
   }
 }
 main .restore-view{left:auto;right:var(--two)}
-.earth-scale.dock-scale{left:auto;right:var(--two);transform:none}
-@media(max-width:1050px){.dock-scale span{display:none}}
 
 
 .earth-scale .projection {display:flex;margin-right:var(--cell)}

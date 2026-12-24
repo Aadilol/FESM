@@ -1,3 +1,5 @@
+import { blend, panelSpace } from './choreography.ts'
+import { usePanels, useStaggeredCards } from './useChoreography.ts'
 import { transitionPage } from './motion.ts'
 import { preference, remember } from './preferences.ts'
 import { Settings } from './Settings.tsx'
@@ -313,20 +315,20 @@ export default function Atlas() {
   const canFold=!!news && activeCountry<0 && !mobile
   const leftClosed=canFold && folded
   const rightClosed=canFold && viewHidden
-  const wideMap=leftClosed||rightClosed
-  const mapOnly=leftClosed&&rightClosed
-  if(wideMap){
-    const left=leftClosed?64:Math.min(288,w*.25-24)+24
-    const right=rightClosed?64:Math.min(304,w*.25-24)+24
-    const bottom=h-timelineHeight-(mapOnly?8:56)
-    l.cx=snap((w+left-right)/2)
-    l.cy=snap((112+bottom)/2)
-    l.radius=Math.max(c,snap(Math.min((w-left-right)/2,(bottom-112)/2)*zoom))
+  const panels = usePanels(canFold,leftClosed,rightClosed)
+  const space = panelSpace(w,panels.left,panels.right)
+  if (space.any) {
+    // Compute the globe and the controls from the same interpolated edges.
+    const bottom = h - timelineHeight - blend(56,8,space.both)
+    l.cx = snap(blend(cx,(w+space.left-space.right)/2,space.any))
+    l.cy = snap(blend(l.cy,(112+bottom)/2,space.any))
+    const radius = Math.min((w-space.left-space.right)/2,(bottom-112)/2)*zoom
+    l.radius = Math.max(c,snap(blend(l.radius,radius,space.any)))
   }
   l.flat = geographic && flat
   if (geographic && projection > 0) {
     const width = mobile ? (w>=560 && h<=500 ? w/2 : w) :
-      w-(leftClosed?64:Math.min(312,w*.25))-(rightClosed?64:Math.min(328,w*.25))
+      w-space.left-space.right
     const height = mobile ? (landscape ? h - timelineHeight - 170 : newsTop - 182) : h - 290
     const mapRadius = Math.max(60,Math.min(width/2-c,height))*zoom
     l.radius = snap(l.radius + (mapRadius-l.radius)*projection)
@@ -358,6 +360,8 @@ export default function Atlas() {
   const deckPointer = useRef(false)
   const [storyIndex, setStoryIndex] = useState(0)
   const [page, setPage] = useState(0)
+  // A deliberate camera change starts a new reading context, even when idle motion is off.
+  const [viewpoint, refreshViewpoint] = useState(0)
   const cardRows = !mobile && !focus && h >= 680 ? 3 : 2
   const cardBand = h - timelineHeight - 112
   const visibleIds = points
@@ -367,7 +371,7 @@ export default function Atlas() {
         : -1,
     )
     .join(',')
-  const cards = useMemo(() => {
+  const wanted = useMemo(() => {
     if (geographic || directory) return []
     const visible = new Set(visibleIds.split(',').map(Number))
     const choices = target
@@ -386,6 +390,10 @@ export default function Atlas() {
     entries.sort(byY)
     return left.flatMap((entry, i) => (entries[i] ? [entry, entries[i]] : [entry]))
   }, [reportHours, geographic, directory, pool, page, current, group, target, mobile, focus, cardRows, visibleIds, asOf])
+  const freezeCards = !visiblePage || !!evolution || !!trace || hover >= 0 || held || paused || settings || search
+  const cards = useStaggeredCards(wanted,
+    [tab,geographic,selected,target?.key,reportHours,mobile,cardRows,live,viewpoint].join(':'),
+    freezeCards, !live || geographic || directory)
   const shownStory = Math.min(storyIndex, Math.max(0, cards.length - 1))
   function moveStory(index: number) {
     const rail = deck.current
@@ -720,6 +728,7 @@ export default function Atlas() {
       if (tab === 'Globe' && (e.target === canvas.current || e.target === document.body) && e.key.startsWith('Arrow')) {
         e.preventDefault()
         pause(true)
+        if (!geographic && !focus) refreshViewpoint(n => n+1)
         const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
         const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
         steer(p => ({...p, yaw:p.yaw + dx*0.1, pitch:clamp(p.pitch + dy*0.1, -1.5, 1.5)}))
@@ -782,7 +791,7 @@ export default function Atlas() {
     earth,
     flat,
     rendererVersion,
-    leftClosed,rightClosed,
+    l.cx, l.cy, l.radius,
     w,
     h,
     zoom,
@@ -819,7 +828,7 @@ export default function Atlas() {
         if (hit.current(x + dx * c, y + dy * c) !== hover)
           ctx.fillRect(x + (dx === 1 ? c - 1 : 0), y + (dy === 1 ? c - 1 : 0), dx ? 1 : c, dy ? 1 : c)
     }
-  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters, flat, projection, earth])
+  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters, flat, projection, earth, l.cx, l.cy, l.radius])
   function fail(url: string) {
     block((b) => (b.includes(url) ? b : [...b, url]))
   }
@@ -960,6 +969,8 @@ export default function Atlas() {
       }
       style={
         {
+          '--left-slide': -panels.left*110 + '%',
+          '--right-slide': panels.right*110 + '%',
           '--cw': cw + 'px',
           '--mobile-news-top': newsTop + 'px',
           '--mobile-deck-top': deckTop + 'px',
@@ -1013,6 +1024,7 @@ export default function Atlas() {
         onPointerMove={moveWorld}
         onPointerUp={(e) => {
           if (!touch.current.delete(e.pointerId)) return
+          if (moved.current && !geographic && !focus && !touch.current.size) refreshViewpoint(n => n+1)
           if (!moved.current) {
             snapSound(e.pointerType === 'touch')
             const id = hit.current(e.clientX, e.clientY) ?? -1
@@ -1184,8 +1196,9 @@ export default function Atlas() {
               setArea(value)
             }}
             publishers={publishers}
-            rightClosed={rightClosed} hideView={hideView}
-            folded={leftClosed}
+            panelSpace={space}
+            rightClosed={panels.right === 1} hideView={hideView}
+            folded={panels.left === 1}
             fold={fold}
             headline={headline}
             openHeadline={(id, url) => {
@@ -1234,7 +1247,10 @@ export default function Atlas() {
             hover={hover}
             preview={preview}
           />
-          <div className={'earth-scale'+(mapOnly?' dock-scale':'')} style={wideMap&&!mapOnly?{left:l.cx}:undefined} role="group" aria-label="Map scale">
+          <div className="earth-scale" style={canFold ? {
+            left:blend(l.cx,w-2*c,space.both),
+            transform:'translateX(' + (-50*(1+space.both)) + '%)',
+          } : undefined} role="group" aria-label="Map scale">
             <div role="group" aria-label="Projection" className="projection">
               <Tab aria-pressed={!flat} onClick={()=>{preview(-1);setFlat(false)}}>Globe</Tab>
               <Tab aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</Tab>
