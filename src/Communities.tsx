@@ -82,10 +82,8 @@ export function Communities({ data, trace, onSampleCount }: { data: Snapshot; tr
               {row.shares.map((share, i) => (
                 <span key={i} className="com-value">
                   <span>{showPercent ? pct(share) : row.counts[i] + (row.counts[i] === 1 ? ' post' : ' posts')}</span>
-                  {showPercent && <small>{row.counts[i]} of {sides[i].total}</small>}
-                  {showPercent && <i aria-hidden>
-                    {Array.from({ length: share ? Math.ceil(share * 16) : 0 }, (_, k) => <b key={k}/>)}
-                  </i>}
+                  {showPercent && <small>{row.counts[i].toLocaleString()} of {sides[i].total.toLocaleString()}</small>}
+                  {showPercent && <i aria-hidden><b style={{width:share*100+'%'}}/></i>}
                 </span>
               ))}
               <strong>{row.topic.name}</strong>
@@ -98,6 +96,7 @@ export function Communities({ data, trace, onSampleCount }: { data: Snapshot; tr
         <div className="com-read">
           {current ? (
             <>
+              <small>Selected topic</small>
               <h2>{current.topic.name}</h2>
               {sides.map((c) => (
                 <div key={c.name}>
