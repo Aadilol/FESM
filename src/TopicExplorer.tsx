@@ -51,6 +51,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
   const viewport = useRef<HTMLDivElement>(null)
   const [size, resize] = useState([0, 0])
   const [hover, preview] = useState('')
+  const [previewLeft, setPreviewLeft] = useState(false)
   const [list, setList] = useState(false)
   const [query, setQuery] = useState('')
   const [region, setRegion] = useState('')
@@ -83,6 +84,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
   const range = hours === 168 ? '7d' : hours + 'h'
   const span = Math.min(24, hours) + 'h'
   const count = matching.reduce((sum, tile) => sum + tile.count, 0)
+  const largest = Math.max(1, ...tiles.map(tile => tile.count))
   const name = (tile: Tile) => lens === 'Categories' ? categoryLabel(tile.name) :
     lens === 'Countries' ? countryLabel(countries[tile.id].code, tile.name) : tile.name
   const label = (tile: Tile) => tile.count.toLocaleString() + ' ' + unit + (tile.count === 1 ? '' : 's')
@@ -99,7 +101,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
     <div className="mosaic-title">
       <h1 className="sr-only">{lens}</h1>
       <div className="mosaic-tools">
-        <span>{count.toLocaleString()} {unit}{count === 1 ? '' : 's'} · {range}</span>
+        <span><strong>{matching.length} {matching.length !== 1 ? lens.toLowerCase() : lens === 'Topics' ? 'topic' : lens === 'Countries' ? 'country' : 'category'}</strong> · {count.toLocaleString()} {unit}{count === 1 ? '' : 's'} · {range}</span>
         <div role="group" aria-label="Display">
           <Tab aria-pressed={!list} onClick={() => setList(false)}>Treemap</Tab>
           <Tab aria-pressed={list} onClick={() => setList(true)}>List</Tab>
@@ -109,7 +111,8 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
         {growthLabels.map((label, index) => <span key={label}>
           <b style={{background:'var(--blue-' + (index + 1) + ')'}} aria-hidden="true"/>{label}
         </span>)}
-        <small>{span} vs previous {span}</small>
+        {tiles.some(tile => tile.prior === undefined) && <span><b/>No baseline</span>}
+        <small>{!list && 'Size by volume · '}Last {span} vs previous {span}</small>
       </div>
       {lens === 'Countries' && <div className="country-lookup">
         <input type="search" aria-label="Find a country" placeholder="Find a country"
@@ -126,22 +129,31 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
         list ? <ol className="mosaic-list" aria-label={lens + ' by volume'}>
           {tiles.map(tile => <li key={tile.name}>
             <button onClick={() => open(tile)} title={difference(tile)}>
-              <strong>{name(tile)}</strong><span>{status(tile)}</span><span>{label(tile)}</span>
+              <strong>{name(tile)}</strong>
+              <i aria-hidden="true" style={{width:100*tile.count/largest+'%'}}/>
+              <span><b aria-hidden="true" style={{background:tile.prior === undefined ? 'var(--paper)' : 'var(--blue-'+growthTone(tile)+')'}}/>{status(tile)}</span><span>{label(tile)}</span>
             </button>
           </li>)}
         </ol> : <div className="tiles" style={{ height: rows * cell, position: 'relative' }}>
           {blocks.map(({item, x, y, w, h}) => {
             const tone = growthTone(item)
-            const wide = w * cell >= 168 && h * cell >= 112
+            const wide = w * cell >= 168 && h * cell >= 120
+            const large = w * cell >= 232 && h * cell >= 192
+            function showPreview(node: HTMLElement) {
+              const rect = node.getBoundingClientRect()
+              setPreviewLeft(rect.left + rect.width / 2 > window.innerWidth / 2)
+              preview(item.name)
+            }
             return <button key={item.name} title={name(item) + ' · ' + label(item)}
               aria-description={[status(item), difference(item), 'Open on globe'].join('. ')}
               style={{left:x*cell, top:y*cell, width:(w-1)*cell, height:(h-1)*cell,
-                background:'var(--blue-' + tone + ')',
-                color:(dark ? tone === 4 : tone === 1) ? 'var(--on-deep)' : 'var(--on-pale)'}}
-              onFocus={() => preview(item.name)} onBlur={() => preview('')}
-              onMouseEnter={() => preview(item.name)} onMouseLeave={() => preview('')}
+                background:item.prior === undefined ? 'var(--paper)' : 'var(--blue-' + tone + ')',
+                border:item.prior === undefined ? 'var(--rule)' : undefined,
+                color:item.prior === undefined ? 'var(--ink)' : (dark ? tone === 4 : tone === 1) ? 'var(--on-deep)' : 'var(--on-pale)'}}
+              onFocus={e => showPreview(e.currentTarget)} onBlur={() => preview('')}
+              onMouseEnter={e => showPreview(e.currentTarget)} onMouseLeave={() => preview('')}
               onClick={() => open(item)}>
-              <strong style={{fontSize:wide ? 'var(--headline)' : 'var(--compact)'}}>{name(item)}</strong>
+              <strong style={{fontSize:large ? '28px' : wide ? 'var(--headline)' : 'var(--tile-size,var(--compact))'}}>{name(item)}</strong>
               <span>{wide ? label(item) : item.count.toLocaleString()}</span>
               {!wide && <span className="sr-only">{unit}{item.count === 1 ? '' : 's'}</span>}
               {tone === 1 && <i aria-hidden>▲</i>}
@@ -152,7 +164,7 @@ function Mosaic({lens, data, reports, hours, cell, dark, explore, geographic}: P
     {fallback && <button className="mosaic-fallback" onClick={() => open(fallback)}>
       <strong>{fallback.name}</strong><span>{label(fallback)} · Unclassified</span>
     </button>}
-    {active && !list && <aside className="tile-preview">
+    {active && !list && <aside className="tile-preview" style={previewLeft ? {left:'var(--three)',right:'auto'} : undefined}>
       <b>{name(active)} · {label(active)}</b>
       <div>{difference(active)}</div>
       {active.story && <><small>{active.story.source}</small><strong>{active.story.title}</strong></>}
