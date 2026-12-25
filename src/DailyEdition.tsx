@@ -31,22 +31,28 @@ function FeatureStory({item,at,hero,region,open,saved}: {
 }) {
   const {report:r} = item
   const [failed,fail] = useState('')
+  const details = useContext(EvolutionContext)
+  const recent = item.earlier > 0 && item.latest > 0
   return <article className={hero?'daily-hero':'daily-story'}>
-    <Link href={r.url}>
-      <span className="daily-tag">{region ? item.region : hero ? 'The big story' : r.category === 'World' ? 'World news' : r.category} · {country(r.code)}</span>
-      {hero ? <h2>{r.title}&nbsp;↗</h2> : <h3>{r.title}&nbsp;↗</h3>}
-    </Link>
-    <p>{r.source} · {stamp.format(r.published)}</p>
-    {(hero || item.reports > 1) && <p>
+    <span className="daily-tag">{region ? item.region : hero ? 'Lead story' : r.category === 'World' ? 'World news' : r.category} · {country(r.code)}</span>
+    {hero ? <h2><Link href={r.url}>{r.title}&nbsp;↗</Link></h2> :
+      <h3><button className="daily-open" aria-haspopup="dialog"
+        onClick={event=>details(r,at,{edition:saved ? at : undefined,opener:event.currentTarget})}>
+        <span className="sr-only">Story details for </span>{r.title}
+      </button></h3>}
+    <p className="daily-byline">
+      {hero ? r.source : <Link href={r.url}>{r.source}&nbsp;↗</Link>} · {stamp.format(r.published)}
+    </p>
+    {(hero || item.reports > 1) && <p className="daily-counts">
+      {recent && <strong>{plural(item.latest,'report')} in the last 6h</strong>}
       {plural(item.reports,'report')} from {plural(item.publishers,'publisher')}
       {item.countries.length>1 && ' across '+item.countries.length+' countries'}
-      {item.earlier > 0 && item.latest > 0 && ' · '+item.latest+' in the last 6h'}
     </p>}
     {hero && r.image && failed !== r.image && <Media key={r.image} url={r.image} fail={()=>fail(r.image!)}/>}
-    <div className="daily-controls">
+    {hero && <div className="daily-controls">
       <EvolutionButton edition={saved ? at : undefined} report={r} at={at}/>
       {open && <Button level="tertiary" onClick={open}>On globe →</Button>}
-    </div>
+    </div>}
   </article>
 }
 
@@ -131,7 +137,7 @@ export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,focusR
       <h1>Daily briefing</h1>
       <div className="daily-options">
         {saved ? <details className="edition-options" key={edition.at}>
-          <summary aria-label={issue(edition.at) + ', edition options'}><span>{issue(edition.at)}</span></summary>
+          <summary aria-label={issue(edition.at) + ', edition options'}><span>{requested ? 'Archive' : 'Latest edition'} · {issue(edition.at)}</span></summary>
           <div className="edition-options-body">
             <label className="sr-only" htmlFor="daily-archive">Browse editions</label>
             <select title={`Published ${stamp.format(edition.at)} · Past 24h · ${plural(items.length, "story")} · About ${minutes} min`} id="daily-archive" value={requested} onChange={event => change(Number(event.target.value))}>
@@ -165,7 +171,8 @@ export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,focusR
       <div className="daily-grid">{visible.map(i=><FeatureStory saved={saved} key={i.report.url} item={i} at={edition.at} region/>)}</div>
     </section>}
     {!!finds.length && !!updates.length && <section><h2>Worth discovering</h2><div className="daily-grid">{finds.map(story)}</div></section>}
-    <Button onClick={() => extend(!extended)}>{extended ? 'Show fewer stories' : 'Show more stories'}</Button>
+    {(extended || readingList(edition,true).items.length > items.length) &&
+      <Button onClick={() => extend(!extended)}>{extended ? 'Show fewer stories' : 'Show more stories'}</Button>}
     {!!extra.length && <section><h2>More coverage</h2><div className="daily-grid">{extra.map(story)}</div></section>}
   </div>
 }
