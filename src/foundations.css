@@ -53,6 +53,53 @@ main .emerging-list .emerging-meta { line-height: 1.4; }
 main .topic-explorer .mosaic-title { letter-spacing: normal; text-transform: none; }
 main .compare-scroll .com-head { border-top: var(--rule); }
 main .compare-scroll .com-highlight { margin: 0; }
+main .emerging-list .emerging-empty {
+  padding:var(--two) var(--inset);
+  margin:0;
+  color:var(--ink-2);
+  font:var(--support);
+}
+main :is(button, a, summary, input, select) { scroll-margin-block:var(--cell); }
+main :is(.brief-list, .com-table, .mosaic-list, .settings-sheet, .emerging-list) button:focus-visible {
+  outline-offset:-3px !important;
+}
+main button[aria-pressed=true]:focus-visible,
+main .action.primary:focus-visible {
+  outline:2px solid var(--paper) !important;
+  outline-offset:-4px !important;
+}
+main .topic-explorer .tiles button:focus-visible {
+  outline:2px solid currentColor !important;
+  outline-offset:-4px !important;
+}
+@media (forced-colors:active) {
+  main button[aria-pressed=true] { border:2px solid Highlight !important; }
+  main .topic-explorer .tiles button { border:1px solid ButtonText !important; }
+  main .conversation-activity i, main .com-value i b, main .mosaic-list i {
+    forced-color-adjust:none;
+    background:CanvasText !important;
+  }
+}
+@media (max-width:420px) {
+  main .origin .origin-top:has(.action) strong { flex-basis:100%; }
+  main .origin .origin-top button.action { padding-inline:var(--cell); margin-right:auto; }
+  main .origin .origin-top .help { margin:0; }
+  main .story-detail .story-detail-tabs:has(> :nth-child(4)) {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:var(--cell);
+  }
+  main .story-detail .story-detail-tabs .chip { min-height:44px; }
+  main footer.time-machine .fixed-window {
+    max-width:44vw;
+    font:500 var(--label)/1.25 var(--sans);
+    letter-spacing:normal;
+    text-transform:none;
+  }
+  main .lens-bar .chip { flex:1 0 auto; }
+  main .mosaic-tools { gap:var(--cell); }
+  main .mosaic-tools strong { font-size:var(--body); }
+}
 @media (max-width: 800px) {
   main .com-head > div > small { display: block; }
   main .com-head select { margin-bottom: 0; }
