@@ -145,7 +145,7 @@ function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof dige
         href={p.url}
         {...link}
         title={p.title}
-        aria-label={'[' + (posts.indexOf(p) + 1) + '] Open ' + p.title}
+        aria-label={'[' + (posts.indexOf(p) + 1) + '] ' + p.source + ' ↗ ' + p.title + ' (opens in a new tab)'}
       >
         [{posts.indexOf(p) + 1}] {p.source} ↗
       </a>

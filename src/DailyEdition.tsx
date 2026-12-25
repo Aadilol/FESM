@@ -137,7 +137,7 @@ export function DailyEdition({at,live,sharedFeature,onFeatureHandled,news,focusR
       <h1>Daily briefing</h1>
       <div className="daily-options">
         {saved ? <details className="edition-options" key={edition.at}>
-          <summary aria-label={issue(edition.at) + ', edition options'}><span>{requested ? 'Archive' : 'Latest edition'} · {issue(edition.at)}</span></summary>
+          <summary><span>{requested ? 'Archive' : 'Latest edition'} · {issue(edition.at)}</span><span className="sr-only"> Edition options</span></summary>
           <div className="edition-options-body">
             <label className="sr-only" htmlFor="daily-archive">Browse editions</label>
             <select title={`Published ${stamp.format(edition.at)} · Past 24h · ${plural(items.length, "story")} · About ${minutes} min`} id="daily-archive" value={requested} onChange={event => change(Number(event.target.value))}>
