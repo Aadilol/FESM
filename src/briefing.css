@@ -70,8 +70,6 @@
 }
 .brief-list button[aria-pressed='true'] {
   background: var(--blue-4);
-  border-left: var(--cell) solid var(--blue-1);
-  padding-left: var(--two);
 }
 .reader {
   background: var(--card);
@@ -100,10 +98,56 @@
   gap: var(--two);
   padding: var(--two) 0;
 }
-.note span {
-  padding-top: 3px;
-  color: var(--ink-2);
+.reader .note h3 {
+  margin:0;
+  font:600 var(--body)/1.5 var(--sans);
+  letter-spacing:var(--tight);
+  text-transform:none;
 }
+.conversation-title, .conversation-refs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:0 var(--two);
+  align-items:center;
+}
+.conversation-title {
+  justify-content:space-between;
+  row-gap:var(--cell);
+  padding-bottom:var(--two);
+}
+.conversation-title > div { flex:1 1 280px; min-width:0; }
+.reader .conversation-title small, .reader .conversation-refs .cite {
+  font:500 var(--small)/1.4 var(--sans);
+  text-transform:none;
+  letter-spacing:normal;
+}
+.reader .conversation-refs .cite { min-height:var(--hit); overflow-wrap:anywhere; }
+main .reader .conversation-title h2 { font-size:clamp(26px,2.7vw,36px); line-height:1.1; }
+main .reader .lead { background:var(--paper); padding:var(--two); gap:var(--two); margin-bottom:var(--two); }
+.reader .lead strong { font:var(--story-title); margin-top:var(--cell); }
+.reader .lead:hover strong { color:var(--blue-1); }
+.reader .lead > div, .reader .note > div { min-width:0; }
+.reader .note { padding-bottom:var(--cell); }
+.conversation-activity {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:var(--two);
+  margin-bottom:var(--two);
+  font:var(--support);
+  text-transform:none;
+  letter-spacing:normal;
+}
+.conversation-activity > div {
+  display:grid;
+  grid-template-columns:auto auto;
+  align-content:flex-end;
+  justify-content:space-between;
+  gap:var(--cell);
+  border-bottom:var(--rule);
+}
+.conversation-activity i { grid-column:1/-1; height:var(--cell); background:var(--blue-3); }
+.conversation-activity > div:last-child i { background:var(--blue-1); }
+.conversation-activity b { font-variant-numeric:tabular-nums; }
 .reader p {
   font-weight: 400;
   letter-spacing: 0;
@@ -201,9 +245,6 @@
     padding: var(--two);
     gap: var(--cell);
   }
-  .brief-list button[aria-pressed='true'] {
-    padding-left: var(--cell);
-  }
   .reader,
   .dateline,
   .elsewhere {
@@ -212,8 +253,7 @@
   .note {
     display: block;
   }
-  .note span {
-    display: block;
+  .reader .note h3 {
     margin-bottom: var(--cell);
   }
   .reader {
@@ -228,12 +268,16 @@
     padding-bottom: var(--two);
   }
   .lead small {
-    margin-top: var(--two);
+    margin-top:0;
   }
+  .lead .media + div small { margin-top:var(--two); }
   .dateline span {
     text-align: right;
   }
   .edition {
     overflow-wrap: anywhere;
   }
+}
+@media (max-width:480px) {
+  .conversation-activity > div { grid-template-columns:1fr; gap:var(--cell); }
 }
