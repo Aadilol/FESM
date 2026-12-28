@@ -22,6 +22,16 @@ Open [http://127.0.0.1:8081](http://127.0.0.1:8081) in your browser on the same 
 
 Leave the terminal open while using FESM. Press **Ctrl+C** to stop the server and collector. Your data stays on disk for the next run. In Windows PowerShell, use `npm.cmd` in place of `npm` if PowerShell blocks `npm.ps1`.
 
+### Windows desktop shortcut
+
+After the one-time setup above, run this from the FESM folder in PowerShell.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-desktop-shortcut.ps1
+```
+
+Double-click **FESM** on your desktop. It starts the server and collector, then opens your default browser. Leave the FESM terminal open while you use the app. If FESM is already running, open [localhost:8081](http://127.0.0.1:8081/) directly. Recreate the shortcut if you move the repository folder.
+
 ## Development and releases
 
 See [Staging and automated deployment](DEPLOYMENT.md) for the compiled local preview, GitHub Actions, host setup and rollback.
