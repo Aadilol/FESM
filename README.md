@@ -1,5 +1,27 @@
 # FESM — Four Eyes See More (Than Two)
 
+FESM is a self-hosted web app for exploring news and online conversations.
+
+## Run FESM locally
+
+Install Git and [Node.js 24](https://nodejs.org/), which includes npm. Then clone the repository and install its dependencies once.
+
+```sh
+git clone https://github.com/Aadilol/FESM.git
+cd FESM
+npm ci
+```
+
+From the repository folder, use this command whenever you want to start FESM.
+
+```sh
+npm run start:local
+```
+
+Open [http://127.0.0.1:8081](http://127.0.0.1:8081) in your browser on the same computer. The command builds the app and starts both the web server and the news collector. It uses the existing local staging setup and stores its SQLite database and model cache in `.murmur-staging/`. Collection needs internet access. On the first run, give the feeds time to populate and allow time for the semantic model to download.
+
+Leave the terminal open while using FESM. Press **Ctrl+C** to stop the server and collector. Your data stays on disk for the next run. In Windows PowerShell, use `npm.cmd` in place of `npm` if PowerShell blocks `npm.ps1`.
+
 ## Development and releases
 
 See [Staging and automated deployment](DEPLOYMENT.md) for the compiled local preview, GitHub Actions, host setup and rollback.

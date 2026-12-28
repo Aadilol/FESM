@@ -14,7 +14,9 @@ observe(server)
 try {
   server.listen(address)
   await once(server, 'listening')
+  if (localStage && process.env.FESM_LOCAL_COLLECT === '1') await import('./worker.ts')
 } catch (error) {
+  if (server.listening) server.close()
   await store.close()
   throw error
 }

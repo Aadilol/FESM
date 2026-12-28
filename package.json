@@ -12,6 +12,7 @@
     "backup:status": "node --env-file-if-exists=.env.server server/backup-cli.ts status",
     "backup:schedule": "node --env-file-if-exists=.env.server server/backup-cli.ts schedule",
     "start": "node --env-file-if-exists=.env.server server/start.ts",
+    "start:local": "npm run build:staging && node scripts/serve-staging.mjs --collect",
     "environment": "node scripts/environment.mjs",
     "dev:staging": "node scripts/staging.mjs",
     "build:staging": "npm run build -- --outDir dist-staging",
