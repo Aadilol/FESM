@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Health } from '../src/health.ts'
 import { feeds } from './regional.ts'
+import { publisherCountry } from './editions.ts'
 
 export function sourceHealth(db: DatabaseSync, now: number, monitored: boolean): Health {
   const worker = monitored && db.prepare("SELECT 1 FROM sqlite_schema WHERE name='collector'").get()
@@ -14,7 +15,7 @@ export function sourceHealth(db: DatabaseSync, now: number, monitored: boolean):
     running: monitored ? Number(worker?.expires) > now : undefined,
     regional: Object.keys(feeds).map(name => {
       const row = status.get(name)
-      return { name, group: 'Regional', count: counts.get(name) ?? 0,
+      return { name, country:publisherCountry(name), group: 'Regional', count: counts.get(name) ?? 0,
         lastSuccess: Number(row?.success) || null, nextCheck: Number(row?.due) || 0,
         error: row?.error ? String(row.error) : null }
     }),

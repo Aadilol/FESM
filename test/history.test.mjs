@@ -9,7 +9,7 @@ import {
   pack,
   unpack,
   trackConversation,
-  windowFrames,
+  windowFrames, snapshotAt,
 } from '../src/history.ts'
 import { openHistory } from '../server/history.ts'
 import { createStore } from '../server/store.ts'
@@ -133,4 +133,23 @@ test('a selected conversation follows shared evidence across the reconstruction 
   }))
   assert.deepEqual(trackConversation(frames, current), [undefined, earlier, current])
   assert.deepEqual(trackConversation(frames, earlier), [undefined, earlier, current])
+})
+
+test('a requested time before the first saved snapshot has no displayed frame', () => {
+  const frames = [{ asOf: 10 }, { asOf: 20 }]
+  assert.equal(snapshotAt(frames, 9), undefined)
+  assert.equal(snapshotAt(frames, 15), frames[0])
+  assert.equal(snapshotAt(frames, 20), frames[1])
+  assert.equal(snapshotAt([], 20), undefined)
+})
+
+test('older archives preserve topic IDs and pad newly added continents with zero counts', async () => {
+  const { aroundTheWeb, topics } = await import('../src/topics.ts')
+  const older = sample(now)
+  older.clusters = older.clusters.slice(0, aroundTheWeb + 1)
+  older.clusters[aroundTheWeb].count = 17
+  const [restored] = unpack(pack([older], older.asOf))
+  assert.equal(restored.clusters.length, topics.length)
+  assert.equal(restored.clusters[aroundTheWeb].count, 17)
+  assert.ok(restored.clusters.slice(aroundTheWeb + 1).every(topic => topic.count === 0))
 })

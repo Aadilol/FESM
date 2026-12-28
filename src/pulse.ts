@@ -4,7 +4,7 @@ import { topics, type Snapshot } from './topics.ts'
 const embedded = document.getElementById('snapshot')?.textContent
 const saved: Snapshot | undefined = embedded ? JSON.parse(embedded) : undefined
 export const offline = !!saved
-const empty: Snapshot = {
+export const emptySnapshot: Snapshot = {
   asOf: 0,
   feeds: [],
   discovery: { asOf: 0, scanned: 0, groups: [], state: 'pending' },
@@ -31,7 +31,7 @@ export function useVisible() {
 export function usePulse(paused: boolean) {
   const visible = useVisible()
   const cached = useRef<{ tag: string | null; data: Snapshot } | null>(null)
-  const [data, setData] = useState<Snapshot>(() => saved ?? empty)
+  const [data, setData] = useState<Snapshot>(() => saved ?? emptySnapshot)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState(offline)
@@ -80,6 +80,7 @@ export function usePulse(paused: boolean) {
     data,
     error,
     ready,
+    loaded,
     refresh: () => {
       setLoaded(false)
       setAttempt((v) => v + 1)

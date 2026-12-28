@@ -1,6 +1,6 @@
 import { runtime } from '../server/runtime.ts'
 import { env, pipeline } from '@huggingface/transformers'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { topics } from '../src/topics.ts'
 import { sphere } from '../src/geometry.ts'
 env.localModelPath = runtime.models
@@ -18,11 +18,12 @@ const vectors = (
 ).tolist()
 const affinity = vectors.map((a) => vectors.map((b) => a.reduce((n, x, i) => n + x * b[i], 0)))
 // Constrained spherical stress layout. Keep landmarks fixed across feed changes.
-let coords = topics.map((t) => [t.lon, t.lat])
+const existing = JSON.parse(readFileSync('src/map.json', 'utf8')).coords
+let coords = topics.map((t, i) => existing[i] ?? [t.lon, t.lat])
 for (let k = 0; k < 80; k++) {
   const xyz = coords.map(([a, b]) => sphere(a, b))
   coords = coords.map(([a, b], i) => {
-    if ([0, 1, 10].includes(i)) return [a, b]
+    if (i < existing.length || [0, 1, 10].includes(i)) return [a, b]
     function loss(l, h) {
       const p = sphere(l, h)
       return (

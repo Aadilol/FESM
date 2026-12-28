@@ -17,6 +17,11 @@ export async function vectorsFor(db: DatabaseSync, now: number, hours = 24) {
     .all(now - hours * HOUR, now) as unknown as Post[]
   const eligible = Array.from(uniquePosts(raw, now))
   const posts = hours === 24 ? balancedSample(eligible, maxHeadlines) : eligible.slice(0, maxHeadlines)
+  const vectors = await embedTitles(db, posts, now)
+  return posts.map((post) => ({ post, vector: vectors.get(post.title)! }))
+}
+
+export async function embedTitles(db: DatabaseSync, posts: {title:string; published:number}[], now:number) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS embeddings(model TEXT,title TEXT, published INTEGER,vector BLOB, PRIMARY KEY(model,title))',
   )
@@ -24,7 +29,7 @@ export async function vectorsFor(db: DatabaseSync, now: number, hours = 24) {
   const read = db.prepare('SELECT vector FROM embeddings WHERE model=? AND title=? AND published=?')
   const write = db.prepare('INSERT OR REPLACE INTO embeddings VALUES(?,?,?,?)')
   const vectors = new Map<string, Float32Array>()
-  const missing: Post[] = []
+  const missing: typeof posts = []
   for (const p of posts) {
     const row = read.get(version, p.title, p.published)
     const value = row?.vector
@@ -66,5 +71,5 @@ export async function vectorsFor(db: DatabaseSync, now: number, hours = 24) {
       await embed.dispose()
     }
   }
-  return posts.map((post) => ({ post, vector: vectors.get(post.title)! }))
+  return vectors
 }

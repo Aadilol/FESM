@@ -1,13 +1,14 @@
-import { Share } from './Share.tsx'
-import { Popover, Button, Link } from './UI.tsx'
-import { Communities } from './Communities.tsx'
+import { ConversationPinButton, PinsContext } from './Pinned.tsx'
+import { transitionPage } from './motion.ts'
+import { Button, Link } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect, useContext } from 'react'
 import { digest } from './brief.ts'
 import type { Conversation, Snapshot, Story } from './topics.ts'
 import { Media } from './Card.tsx'
 import { stamp } from './TimeMachine.tsx'
 import './briefing.css'
+import { DailyEdition, type EditionProps } from './DailyEdition.tsx'
 
 const link = { target: '_blank', rel: 'noreferrer' }
 const names = (posts: Story[]) =>
@@ -22,15 +23,25 @@ type Props = {
 
 export function Briefing({
   initial,
+  onSelect,
   data,
   trace,
   explore,
-  community,
   compare,
-}: Props & { community: boolean; compare: () => void }) {
-  const [selected, select] = useState(initial)
-  const briefs = useMemo(() => digest(data, initial), [data, initial])
-  const current = briefs.find((b) => b.group.key === selected) ?? briefs[0]
+  editionProps,
+}: Props & { compare: () => void; editionProps: EditionProps; onSelect: (key: string | undefined) => void }) {
+  const daily = initial === undefined
+  const [requested] = useState(initial)
+  const briefs = useMemo(() => daily ? [] : digest(data, requested), [daily, data, requested])
+  const panel = useRef<HTMLElement>(null)
+  function switchPage() {
+    transitionPage('brief', daily ? 1 : -1, () => {
+      onSelect(daily ? '' : undefined)
+      panel.current?.scrollTo(0,0)
+      panel.current?.focus({preventScroll:true})
+    })
+  }
+  const current = briefs.find((b) => b.group.key === initial) ?? briefs[0]
   const other = data.clusters
     .flatMap((c) => c.stories)
     .filter(
@@ -49,35 +60,30 @@ export function Briefing({
     .map((section) => other.find((s) => section.includes(s.source)))
     .filter((s) => !!s)
   return (
-    <section className="emerging briefing" aria-label={community ? 'Compare' : 'Daily briefing'}>
+    <section ref={panel} id="view-content" tabIndex={-1} className="emerging briefing" aria-label={daily ? 'Daily briefing' : 'Internet conversations'}>
       <div className="edition">
-        <div className="dateline">
-          <h1>{community ? 'Compare' : 'Daily briefing'}</h1>
-          <span>{data.asOf ? stamp.format(data.asOf) + ' · Past 24h' : 'Waiting for posts'}</span>
-          <span>
-            {community ? 'Feed samples' : data.discovery.scanned.toLocaleString() + ' posts sampled'}
-            <Popover>
-              {community
-                ? 'Shares compare unique sampled posts within each group. Groups describe feeds, not public opinion.'
-                : 'Discovery samples up to 3,000 posts across communities and feeds. See Settings for the mix. The timeline counts all qualifying posts in its selected range. Recent activity compares two six-hour windows within the daily total.'}
-            </Popover>
-          </span>
+        <div hidden={!daily}>
+          <DailyEdition {...editionProps} at={data.asOf} onConversations={switchPage}/>
         </div>
-        <p className="intro">
-          {community
-            ? 'Compare the share of posts each group devotes to a topic.'
-            : 'Explore the conversations drawing attention across feeds.'}
-        </p>
-        {community ? (
-          <Communities data={data} trace={trace} />
-        ) : current ? (
+        {!daily && <>
+        <div className="daily">
+          <div className="daily-head">
+            <h1>Internet conversations</h1>
+            <div className="daily-options">
+              <span>{data.discovery.scanned.toLocaleString()} posts sampled</span>
+              <Button level="tertiary" onClick={switchPage}>← Daily briefing</Button>
+            </div>
+          </div>
+        </div>
+        {current ? (
           <div className="columns">
-            <div className="brief-list">
+            <div className="brief-list" role="group" aria-label="Choose a conversation">
               {briefs.map((b, i) => (
                 <button
                   key={b.group.key}
                   aria-pressed={current === b}
-                  onClick={() => select(b.group.key)}
+                  aria-controls="conversation-reader"
+                  onClick={() => onSelect(b.group.key)}
                 >
                   <span>{number(i)}</span>
                   <div>
@@ -101,7 +107,7 @@ export function Briefing({
             timeline.
           </p>
         )}
-        {!community && extra.length > 0 && (
+        {extra.length > 0 && (
           <div className="elsewhere">
             <div>Elsewhere today</div>
             <div>
@@ -114,6 +120,7 @@ export function Briefing({
             </div>
           </div>
         )}
+        </>}
       </div>
     </section>
   )
@@ -121,22 +128,26 @@ export function Briefing({
 
 function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof digest>[number] }) {
   const { group, posts, theme, angle, recent, prior, joined } = b
+  const pins = useContext(PinsContext)
+  useEffect(() => {
+    pins?.openConversation(group,data.discovery.asOf || data.asOf)
+  }, [group.key])
   const [failed, fail] = useState('')
   const pic = (p: Story) => data.media?.[p.url] || p.image
   const lead =
     posts.find((p) => pic(p) && (!theme || theme.refs.includes(p))) ?? theme?.refs[0] ?? posts[0]
   const image = pic(lead)
   const refs = (items: Story[]) =>
-    items.slice(0, 3).map((p) => (
+    [...new Set(items)].map((p) => (
       <a
         className="cite"
         key={p.url}
         href={p.url}
         {...link}
         title={p.title}
-        aria-label={'[' + (posts.indexOf(p) + 1) + '] Open ' + p.title}
+        aria-label={'[' + (posts.indexOf(p) + 1) + '] ' + p.source + ' ↗ ' + p.title + ' (opens in a new tab)'}
       >
-        [{posts.indexOf(p) + 1}]
+        [{posts.indexOf(p) + 1}] {p.source} ↗
       </a>
     ))
   const context = [lead, ...posts].find(
@@ -146,75 +157,93 @@ function Reader({ b, data, trace, explore }: Props & { b: ReturnType<typeof dige
   const driver = [...b.feeds]
     .map((f) => recent.filter((p) => p.source === f))
     .sort((a, b) => b.length - a.length)[0]
+  const dominant = driver.length > 1 && driver.length > recent.length / 2
+  const evidence = context ? [context] : other ? [other] : (theme?.refs ?? posts).slice(0,3)
+  const peak = Math.max(1, recent.length, prior.length)
   return (
-    <article className="reader" aria-live="polite">
+    <article className="reader" id="conversation-reader" aria-labelledby="conversation-title" aria-live="polite">
+      <div className="conversation-title">
+        <div>
+          <small>{posts.length} posts · {b.feeds.length} {b.feeds.length === 1 ? 'feed' : 'feeds'} · Past 24h</small>
+          <h2 id="conversation-title">{group.name}</h2>
+        </div>
+        <ConversationPinButton group={group} at={data.discovery.asOf || data.asOf}/>
+      </div>
       <a className="lead" {...link} href={lead.url}>
         {image && failed !== image && <Media key={image} url={image} fail={() => fail(image)} />}
         <div>
           <small>
-            {lead.source} · {stamp.format(lead.published)} ↗
+            Featured post · {lead.source} · {stamp.format(lead.published)}&nbsp;↗
           </small>
-          <h2>{lead.title}</h2>
+          <strong>{lead.title}</strong>
         </div>
       </a>
       <div className="note">
-        <span>What’s driving it</span>
+        <h3>What’s driving it</h3>
+        <div>
         <p>
           {context ? (
             <>
-              {context.source} reports “{data.excerpts?.[context.url]}” {refs([context])}
+              {context.source} reports “{data.excerpts?.[context.url]}”
             </>
           ) : other ? (
             <>
-              {other.source} also covered the topic with “{other.title}”. {refs([other])}
+              {other.source} also covered the topic with “{other.title}”.
             </>
           ) : theme ? (
             <>
-              {theme.refs.length} of {posts.length} headlines mention “{theme.phrase}” across{' '}
-              {names(theme.refs)}. {refs(theme.refs)}
+              {theme.refs.length} of {posts.length} posts mention “{theme.phrase}” across{' '}
+              {names(theme.refs)}.
             </>
           ) : (
             <>
-              FESM grouped related coverage from {names(posts)}. {refs(posts)}
+              FESM grouped related coverage from {names(posts)}.
             </>
           )}
-          {driver.length > 1 && driver.length > recent.length / 2 && (
+          {dominant && (
             <>
               {' '}
               {driver[0].source} contributed {driver.length} of the {recent.length} posts in the last six
-              hours. {refs(driver)}
+              hours.
             </>
           )}
         </p>
+        <div className="conversation-refs">{refs([...evidence,...(dominant ? driver.slice(0,3) : [])])}</div>
+        </div>
       </div>
       <div className="note">
-        <span>What changed</span>
+        <h3>What changed</h3>
+        <div>
+        <div className="conversation-activity">
+          {[prior.length,recent.length].map((count,i)=>
+            <div key={i}>
+              {i ? 'Last 6h' : 'Previous 6h'}
+              <b>{count} {count === 1 ? 'post' : 'posts'}</b>
+              <i aria-hidden="true" style={{width:100*count/peak+'%'}}/>
+            </div>)}
+        </div>
         <p>
-          {recent.length === prior.length ? '▬' : recent.length > prior.length ? '▲' : '▼'}{' '}
-          {recent.length} {recent.length === 1 ? 'post' : 'posts'} in the last six hours,{' '}
-          {recent.length === prior.length ? 'unchanged' : recent.length > prior.length ? 'up' : 'down'}{' '}
-          from {prior.length} in the previous six.
           {angle ? (
             <>
               {' '}
-              Only the latest window mentions “{angle.phrase}”. {refs(angle.refs)}
+              “{angle.phrase}” first appeared in the last six hours of this sample.
             </>
           ) : joined.length ? (
             <>
               {' '}
-              The last six hours brought coverage from {names(joined)}. {refs(joined)}
+              {names(joined)} joined the conversation in the last six hours.
             </>
           ) : (
             <>
               {' '}
-              Latest headline from {posts[0].source} at {stamp.format(posts[0].published)}.{' '}
-              {refs([posts[0]])}
+              Latest post from {posts[0].source} at {stamp.format(posts[0].published)}.
             </>
           )}
         </p>
+        <div className="conversation-refs">{refs((angle?.refs ?? (joined.length ? joined : [posts[0]])).slice(0,3))}</div>
+        </div>
       </div>
       <div className="brief-actions">
-        <Share brief={group.key} title={group.name} />
         <Button onClick={() => trace(group)}>Trace origin →</Button>
         <Button onClick={() => explore(group)}>On globe →</Button>
       </div>

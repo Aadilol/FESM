@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { narratives } from './narratives.ts'
 import { stamp } from './TimeMachine.tsx'
-import type { Story } from './topics.ts'
+import type { Story } from './narratives.ts'
 import './narrative.css'
 
 type Report = ReturnType<typeof narratives>
@@ -27,7 +27,7 @@ function Compare({ pair }: { pair: NonNullable<Report['common']> }) {
 function angles(row: Row) {
   return row.cues.map((c) => c.label).join(' / ') || 'Other coverage'
 }
-export function Narrative({ posts, asOf }: { posts: Story[]; asOf: number }) {
+export function Narrative({ posts, asOf, expanded }: { posts: Story[]; asOf: number; expanded?: boolean }) {
   const [filter, set] = useState('')
   const all = useMemo(() => narratives(posts, asOf), [posts, asOf])
   const combos = all.feeds.flatMap((a, i) => all.feeds.slice(i + 1).map((b) => [a, b]))
@@ -44,7 +44,7 @@ export function Narrative({ posts, asOf }: { posts: Story[]; asOf: number }) {
   const start = path.find((e) => e.cues.length)
   if (!first) return null
   return (
-    <details className="narrative">
+    <details className="narrative" open={expanded}>
       <summary>
         <span>Narrative intelligence</span>
         <span className="n-status">

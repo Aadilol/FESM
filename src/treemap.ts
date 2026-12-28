@@ -1,13 +1,12 @@
-import type { Cluster } from './topics.ts'
 import { clamp } from './geometry.ts'
-export function tree(
-  items: Cluster[],
+export function tree<T extends { count: number }>(
+  items: T[],
   x: number,
   y: number,
   w: number,
   h: number,
   min: number,
-): { item: Cluster; x: number; y: number; w: number; h: number }[] {
+): { item: T; x: number; y: number; w: number; h: number }[] {
   if (items.length < 2) return items.map((item) => ({ item, x, y, w, h }))
   const sum = items.reduce((a, t) => a + Math.sqrt(t.count), 0)
   let n = 0,

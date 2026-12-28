@@ -5,4 +5,6 @@ import './tokens.css'
 import './style.css'
 import Atlas from './Atlas.tsx'
 import './pass.css'
+import './foundations.css'
+import './motion.css'
 createRoot(document.getElementById('root')!).render(<Atlas />)

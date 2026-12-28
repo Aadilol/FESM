@@ -8,6 +8,4 @@ Set FESM_CONTACT to a monitored public mailbox for corrections. Without it, the 
 
 ## Permalinks and previews
 
-Regional story details, country briefings, Daily Briefing and Trace Origin have share controls. Native sharing falls back to copying a link and then to a selectable URL. Live coverage updates over time. Country links include feed filters. Story links open the matched report in its country. Replay links include the cursor and time range. Links do not store permanent copies. A conversation that changes identity, a gap in history or an expired report can make a link unavailable.
-
-The compiled Node server emits Open Graph and Twitter cards using a shared 1200 × 630 image. Story and conversation titles come from the current collection. Older links can have a generic preview. Vite is for testing navigation. Validate previews through the compiled server and check a deployed URL in the target social apps before release.
+The app can resolve supported URLs for stories, countries, editions and traces when the referenced material is still available. Resolved coverage depends on the current archive. The compiled Node server emits Open Graph and Twitter metadata with a shared 1200 × 630 image. Older links may receive a generic preview. Validate previews through the compiled server on the deployed origin.

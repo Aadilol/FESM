@@ -1,0 +1,70 @@
+main :is(.sheet, .search, .dossier, .emerging-detail) {
+  animation: enter var(--panel-time);
+}
+main :is(.evolution section, .evo-body, .reader, .slot .card:is(:hover, :focus-within) .stats) { animation: enter var(--ui); }
+
+/* The persistent controls stay in place as the page changes underneath. */
+html[data-motion]::view-transition { pointer-events: none; }
+html[data-motion]::view-transition-group(*) { animation-duration: 0s; }
+html[data-motion]::view-transition-old(*) { animation: none; opacity: 0; }
+html[data-motion]::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+html[data-motion=page] main > header { view-transition-name: navigation; }
+html[data-motion=page] main > footer { view-transition-name: history; }
+html[data-motion=page] main > .bar-title { view-transition-name: context; }
+
+/* Reveal the incoming surface without mixing text or washing out the paper. */
+html[data-motion=page]::view-transition-old(root) { opacity: 1; }
+html[data-motion=page]::view-transition-new(root) {
+  animation: page-enter var(--page-time) both;
+  --start: inset(0 0 0 100%);
+  --travel: var(--three);
+}
+html[data-motion=page][data-direction=backward]::view-transition-new(root) {
+  --start: inset(0 100% 0 0);
+  --travel: calc(-1 * var(--three));
+}
+
+html[data-motion=brief] .briefing .edition { view-transition-name: briefing-page; }
+html[data-motion=brief]::view-transition-group(briefing-page) { overflow: clip; }
+html[data-motion=brief]::view-transition-old(briefing-page),
+html[data-motion=brief]::view-transition-new(briefing-page) {
+  animation: brief-slide var(--page-time) both;
+  object-position: top;
+  opacity: 1;
+  mix-blend-mode: normal;
+  --travel: 100%;
+}
+html[data-motion=brief]::view-transition-old(briefing-page) {
+  --travel: -100%;
+  animation-direction: reverse;
+}
+html[data-motion=brief][data-direction=backward]::view-transition-old(briefing-page) { --travel: 100%; }
+html[data-motion=brief][data-direction=backward]::view-transition-new(briefing-page) { --travel: -100%; }
+
+@keyframes page-enter {
+  from { clip-path: var(--start); transform: translateX(var(--travel)); }
+  to { clip-path: inset(0); transform: translateX(0); }
+}
+@keyframes brief-slide {
+  from { transform: translateX(var(--travel)); }
+  to { transform: translateX(0); }
+}
+
+/* Anchors use the final projection. Keep them off the moving surface until it settles. */
+main[data-unfolding=true] .geo-pin { visibility: hidden; }
+
+/* These edges are sampled on the same frame as the map radius. */
+main.earth-view > .geo-index.news-panel { transform: translateX(var(--left-slide)); }
+main.earth-view > :is(.press-deck, .in-view-title, .view-empty) { transform: translateX(var(--right-slide)); }
+main .restore-global { animation: enter var(--ui); }
+main .press-deck .press-card { animation: reveal-story 160ms steps(6); }
+main .slot .card { animation: reveal-story 160ms steps(6); }
+main .slot:nth-child(even) .card { --story-clip: inset(0 100% 0 0); }
+@keyframes reveal-story {
+  from { clip-path: var(--story-clip, inset(0 0 0 100%)); }
+  to { clip-path: inset(0); }
+}
+
+.evolution::backdrop { animation: story-scrim-in 240ms ease-out; }
+.evolution[data-closing=true]::backdrop { animation: story-scrim-in 170ms ease-in reverse both; }
+@keyframes story-scrim-in { from { opacity: 0; } to { opacity: 1; } }

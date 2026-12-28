@@ -17,11 +17,11 @@ test('Global rankings stay worldwide when visible events change', () => {
   const index = headlineIndex(news, false)
   assert.deepEqual(
     splitHeadlines(index, [a], 1).headlines.map((r) => r.event),
-    [b, c],
+    [a, b, c],
   )
   assert.deepEqual(
     splitHeadlines(index, [c], 1).headlines.map((r) => r.event),
-    [a, b],
+    [a, b, c],
   )
   assert.deepEqual(
     index.map((r) => r.event),
@@ -37,7 +37,7 @@ test('Latest uses the newest report without changing the original lead', () => {
   assert.equal(headlineIndex(news, false)[0].report.title, 'Second')
   assert.equal(a.lead.title, 'First')
 })
-test('Pinned, cross-border and syndicated stories reserve one slot across both panels', () => {
+test('Pinned, cross-border and syndicated stories stay deduplicated within each panel', () => {
   const a = story('Storm in A', 90, 1),
     b = story('Storm in B', 70, 3),
     c = story('Elsewhere', 50, 4),
@@ -52,11 +52,12 @@ test('Pinned, cross-border and syndicated stories reserve one slot across both p
     ]),
     false,
   )
-  const { cards, headlines } = splitHeadlines(index, [b, a, c, e], 2)
+  const { cards, headlines, inView } = splitHeadlines(index, [b, a, c, e], 2)
   assert.deepEqual(cards, [b, c])
   assert.deepEqual(
     headlines.map((r) => r.event),
-    [e],
+    [a, c, e],
   )
+  assert.deepEqual([...inView], [a,c])
   assert.equal(splitHeadlines(index, [], 2).headlines.length, 3)
 })

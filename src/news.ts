@@ -1,5 +1,8 @@
 import { countries } from './geography.ts'
 export type NewsReport = {
+  eventId?: string
+  eventStart?: number
+  observed?: number
   image?: string
   cityPoint?: [number, number]
   confidence?: 'High' | 'Medium' | 'Limited'
@@ -90,7 +93,7 @@ function tokens(title: string) {
 export function publisherName(s: string) {
   return s.startsWith('BBC ') ? 'BBC' : s === 'RNZ Pacific' ? 'RNZ' : s
 }
-function reportKey(url: string) {
+export function reportKey(url: string) {
   try {
     const link = new URL(url)
     link.hash = ''
@@ -474,5 +477,10 @@ export function splitHeadlines(
     if (cards.length >= capacity) break
     if (reserve(event)) cards.push(event)
   }
-  return { cards, headlines: index.filter((row) => reserve(row.event)) }
+  // Camera movement changes only the card selection and overlap markers.
+  const cardKeys = new Set(seen)
+  seen.clear()
+  const headlines = index.filter(row => reserve(row.event))
+  const inView = new Set(headlines.filter(row => row.keys.some(key => cardKeys.has(key))).map(row => row.event))
+  return { cards, headlines, inView }
 }

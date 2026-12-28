@@ -1,0 +1,69 @@
+
+.pinned-tray {
+  position:absolute;
+  inset-inline:var(--two);
+  bottom:var(--timeline-edge);
+  min-height:48px;
+  display:flex;
+  justify-content:center;
+  align-items:end;
+  z-index:4;
+  pointer-events:none;
+}
+.pinned-tray > * { pointer-events:auto; }
+.pinned-list { list-style:none; margin:0; padding:0; }
+.pinned-tray .pinned-list { display:flex; gap:var(--cell); max-width:100%; }
+.pinned-entry {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  color:var(--ink);
+  background:var(--card);
+  border:var(--rule);
+}
+.pinned-tray .pinned-entry { width:min(248px,30vw); }
+main .pinned-open {
+  display:grid;
+  gap:2px;
+  flex:1;
+  padding:4px var(--cell);
+  min-width:0;
+  text-transform:none;
+  letter-spacing:normal;
+  text-align:left;
+  font:var(--support);
+  color:var(--ink);
+}
+.pinned-open strong { font:var(--row-title); overflow-wrap:anywhere; }
+.pinned-tray .pinned-open strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pinned-open span { font:var(--tag); color:var(--ink-2); }
+.pinned-open span[data-change=true], .pinned-unread { color:var(--blue-1); }
+main :is(.pinned-remove, .pinned-group) { display:inline-flex; align-items:center; justify-content:center; gap:var(--cell); }
+main .pinned-group { background:var(--card); }
+main .pinned-unread { font:var(--tag); }
+main .pinned-dialog {
+  box-sizing:border-box;
+  background:var(--paper);
+  color:var(--ink);
+  width:min(560px,96vw);
+  max-height:84dvh;
+  padding:0;
+  border:var(--edge);
+}
+.pinned-dialog::backdrop { background:rgb(12 24 34 / 24%); }
+.pinned-dialog > div { padding:var(--two); }
+.pinned-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--cell); }
+.pinned-heading h2 { margin:0; font:var(--page-title); text-transform:none; letter-spacing:var(--tight); }
+.pinned-dialog .pinned-list { display:grid; gap:var(--cell); }
+.pinned-dialog .pinned-open { padding-block:var(--cell); }
+
+.story-panel-actions { display:flex; gap:var(--cell); align-items:center; }
+main .story-pin-update {
+  margin:0;
+  padding:var(--cell) var(--three);
+  color:var(--blue-1);
+  border-block:var(--rule);
+  font:var(--support);
+  text-transform:none;
+  letter-spacing:normal;
+}

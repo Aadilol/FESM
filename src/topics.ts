@@ -48,7 +48,14 @@ export const topics = [
   topic('Work & careers', 'Society', 163, -60),
   topic('Networks', 'Infrastructure', -169, 58),
   topic('Around the web', 'Society', 133, -5),
+  topic('Conflict & diplomacy', 'Society', 122, 53),
+  topic('Public affairs', 'Society', 172, 29),
+  topic('Health', 'Science', 51, -43),
+  topic('Sport', 'Culture', 143, -66),
+  topic('Science & discoveries', 'Science', 58, 61),
 ]
+
+export const aroundTheWeb = topics.findIndex(topic => topic.name === 'Around the web')
 
 export interface Story {
   source: Platform
@@ -100,6 +107,7 @@ export interface Discovery {
 }
 
 export interface Conversation {
+  relatedEvents?: string[]
   // Older semantic matches outside the displayed, capped group, in two-hour buckets.
   background?: number[]
   key: string

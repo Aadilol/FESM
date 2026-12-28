@@ -5,7 +5,7 @@
 | Features and controls | [Using FESM](using-fesm.md) |
 | Feeds and collection | [Data collection](data-collection.md) |
 | Semantic and editorial methodology | [Analysis and methodology](analysis.md) |
-| Replay and snapshots | [Historical playback](history.md) |
+| Replay and story tracking | [Historical playback](history.md) |
 | HTTP routes and caching | [API](api.md) |
 | Development and runtimes | [Development](development.md) |
 | Deployment and releases | [Deployment](../DEPLOYMENT.md) |

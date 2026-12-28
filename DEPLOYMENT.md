@@ -2,7 +2,7 @@
 
 ## Local staging
 
-Use the [local setup in the README](README.md#local-setup). The compiled server runs on port 8081 with the collector and separate staging data. Restart after rebuilding. Stop Vite staging before running the compiled app against the same database.
+Use the [local setup in the README](README.md#local-setup). The compiled server runs on port 8081 with a managed collector and separate staging data. Restart after rebuilding. Stop Vite staging before running the compiled app against the same database.
 
 To test the app, run `$env:PORT=8081` and then `node scripts/smoke.mjs public/preview.png` in another PowerShell terminal. Regenerate preview artwork with `node scripts/preview.mjs`.
 

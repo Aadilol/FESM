@@ -1,6 +1,7 @@
 import type { Snapshot } from './topics.ts'
 
 export type SourceRow = {
+  country?: string
   name: string
   group: 'Primary' | 'Regional'
   count: number
@@ -26,10 +27,17 @@ export function summarizeHealth(data: Pick<Snapshot, 'health' | 'asOf' | 'feeds'
   const issues = rows.filter(row => ['Failed', 'Overdue'].includes(sourceState(row, now)))
   const current = rows.filter(row => sourceState(row, now) === 'Current')
   const cycle = data.health?.cycle
-  const delayed = cycle !== undefined && (!data.health?.running || !cycle || now - cycle >= 150000)
+  const collector = cycle === undefined ? 'On demand'
+    : !data.health?.running ? 'Stopped'
+    : !cycle ? 'Starting'
+    : now - cycle >= 150000 ? 'Stalled' : 'Running'
+  const delayed = collector === 'Stopped' || collector === 'Stalled'
+  const failed = rows.filter(row => row.error)
+  const overdue = rows.filter(row => sourceState(row, now) === 'Overdue')
+  const pending = rows.filter(row => sourceState(row, now) === 'Pending')
   const last = Math.max(0, ...rows.map(row => row.lastSuccess ?? 0))
-  const label = delayed || (last && now - last > 600000) ? 'Delayed'
+  const label = collector === 'Starting' ? 'Syncing' : delayed || (last && now - last > 600000) ? 'Delayed'
     : !current.length ? (issues.length ? 'Cached' : 'Syncing')
     : current.length < rows.length ? 'Live · partial' : 'Live'
-  return { rows, issues, current, last, label }
+  return { rows, issues, current, last, label, collector, delayed, failed, overdue, pending }
 }

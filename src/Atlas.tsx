@@ -1,28 +1,44 @@
+import { PinnedTray, PinsContext, usePins } from './Pinned.tsx'
+import type { PinRow } from './pins.ts'
+import { blend, panelSpace } from './choreography.ts'
+import { usePanels, useStaggeredCards } from './useChoreography.ts'
+import { transitionPage } from './motion.ts'
+import { preference, remember } from './preferences.ts'
+import { Settings } from './Settings.tsx'
+import { isEditing, useModalFocus } from './accessibility.ts'
+import { SearchPalette } from './SearchPalette.tsx'
+import type { SearchResult } from './search.ts'
+import { useNavigation } from './navigation.ts'
 import { shareId, sharedView } from './share.ts'
-import { ShareContext } from './Share.tsx'
 import { analyze } from './brief.ts'
 import { useFeedback } from './feedback.ts'
 import { SourceHealth } from './SourceHealth.tsx'
 import { summarizeHealth } from './health.ts'
-import { newsByCountry } from './news.ts'
+import { newsByCountry, reportKey, type NewsReport } from './news.ts'
+import { EvolutionContext, EvolutionPanel, type StoryOptions } from './EvolutionPanel.tsx'
+import { Narrative } from './Narrative.tsx'
 import { Geographic } from './Geographic.tsx'
-import { type Origin, origins, profileOrigins, countries, rad, earthCenter } from './geography.ts'
-import { tree } from './treemap.ts'
+import { countries, rad, earthCenter } from './geography.ts'
+import { regional, localPublishers, type Area } from './regions.ts'
+import { TopicExplorer, type Lens } from './TopicExplorer.tsx'
 import { views, Help, Tab, Button, Disclosure, Tooltip } from './UI.tsx'
-const steps = ['Globe', 'Topics', 'Discover', 'Briefing']
 const ranges = [1, 6, 24, 168] as const
 import { Briefing } from './Briefing.tsx'
 import { Emerging } from './Emerging.tsx'
-import { emerging } from './emerging.ts'
+import { emerging, emergingNews } from './emerging.ts'
 import { TraceOrigin, type Session } from './TraceOrigin.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { frameAt, trackConversation, hour } from './history.ts'
+import { frameAt, trackConversation, hour, historyGap } from './history.ts'
 import { topics, type Cluster, type Conversation } from './topics.ts'
-import { usePulse, offline } from './pulse.ts'
+import { usePulse, useVisible, offline, emptySnapshot } from './pulse.ts'
+import { VisitPanel, useVisit } from './Visit.tsx'
 import { useTimeMachine } from './TimeMachine.tsx'
-import { Timeline } from './Timeline.tsx'
+import { newsTiles } from './topicTiles.ts'
+import { Timeline, type TimelineCount } from './Timeline.tsx'
 import { Card, candidates, choose, type Entry } from './Card.tsx'
-import { project, clamp, nearestAngle } from './geometry.ts'
+import { rotationHz, rotationSpeed } from './camera.ts'
+import { useCamera } from './useCamera.ts'
+import { project, clamp } from './geometry.ts'
 import { layout, locations, paint } from './raster.ts'
 import { squares } from './squares.ts'
 import map from './map.json'
@@ -54,37 +70,48 @@ function Wordmark() {
   )
 }
 const incoming = sharedView(new URLSearchParams(location.search))
+const editionLink = !incoming && new URLSearchParams(location.search).has('edition')
 const viewSize = () => [innerWidth, innerHeight]
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export default function Atlas() {
   const [size, resize] = useState(viewSize),
     [w, h] = size
-  const [dark, setDark] = useState(false),
+  const [dark, setDark] = useState(() => preference('fesm-paper') === 'dark'),
     [settings, setSettings] = useState(false),
     [healthOpen, showHealth] = useState(false),
+    [fromSettings, setFromSettings] = useState(false),
     [search, setSearch] = useState(false),
     [query, filter] = useState('')
-  const [profilesOnly, setProfilesOnly] = useState(false)
   const [crossOnly, setCrossOnly] = useState(false)
   const [highOnly, setHighOnly] = useState(false)
   const [localOnly, setLocalOnly] = useState(false)
-  const [showNews, setNews] = useState(true)
   const [section, setSection] = useState('All news')
-  const [earthMode, setEarth] = useState(false)
+  const [earthMode, setEarth] = useState(() => {
+    const savedMode = preference('fesm-globe-mode')
+    return savedMode ? savedMode === 'geographic' : !offline
+  })
+  const zoomMenu = useRef<HTMLDivElement>(null)
+  const zoomTrigger = useRef<HTMLButtonElement>(null)
+  const [area,setArea] = useState<Area>()
+  const [flat,setFlat] = useState(false)
+  const areaZoom = area ? Math.min(16,area.zoom*(flat?1.8:1)) : 1
   const keepView = useRef(false)
   const [viewHidden,hideView]=useState(false)
   const [folded, fold] = useState(false)
   const [headline, setHeadline] = useState('')
+  const [evolution, showEvolution] = useState<{report:NewsReport; at:number} & StoryOptions>()
   const [country, updateCountry] = useState(-1)
   const [city, setCity] = useState<{ name: string; point: [number, number] }>()
   function setCountry(id: number, target?: typeof city) {
+    if (id >= 0 && intro) finish()
     setHeadline('')
     updateCountry(id)
     setCity(target)
-    if (id < 1 && geographic) setZoom(1)
-    if (id === country && !target && !city && id > 0) setZoom((z) => Math.max(z, 5))
+    if (id === country && !target && !city && id > 0) {
+      const place = countries[id]
+      fly({...pose, yaw:-place.lon*rad, pitch:place.lat*rad, projection:Number(flat), zoom:Math.max(zoom, flat ? 9 : 5)})
+    }
   }
-  const [tab, setTab] = useState(views[0]),
+  const [tab, setTab] = useState(editionLink ? 'Briefing' : views[0]),
     [selected, select] = useState(-1),
     [target, setTarget] = useState<Conversation>(),
     [hover, preview] = useState(-1)
@@ -94,14 +121,16 @@ export default function Atlas() {
   const [expanded, expand] = useState(false),
     [live, setLive] = useState(true),
     [tick, step] = useState(0),
-    [paused, pause] = useState(reduced.matches),
-    [paths, showPaths] = useState(true)
-  const [zoom, setZoom] = useState(1),
-    [[yaw, pitch], camera] = useState([0, 0]),
-    [bad, block] = useState<string[]>([]),
+    [paused, pause] = useState(false),
+    [paths, showPaths] = useState(() => preference('fesm-spread-particles') !== 'off')
+  const { pose, fly, steer, animation, setPose } = useCamera()
+  const { yaw, pitch, zoom, projection } = pose
+  const [bad, block] = useState<string[]>([]),
     [held, hold] = useState(false)
-  const driftStart = useRef(0)
-  const [wipe, sweep] = useState(0)
+  const [sharedFeature, setSharedFeature] = useState(() => editionLink ? new URLSearchParams(location.search).get('feature') : null)
+  const [editionCount, setEditionCount] = useState<number>()
+  const [sampleCount, setSampleCount] = useState<number>()
+  const [lens, setLens] = useState<Lens>('Topics')
   const canvas = useRef<HTMLCanvasElement>(null),
     batch = useRef<ReturnType<typeof squares> | null>(null)
   const hit = useRef<(x: number, y: number) => number | undefined>(() => undefined)
@@ -110,74 +139,59 @@ export default function Atlas() {
   const [briefKey, setBriefKey] = useState<string>()
   function readBrief(g?: Conversation) {
     m.pause()
-    setBriefKey(g?.key)
+    setBriefKey(g?.key ?? '')
     changeTab('Briefing')
   }
-  const [guide, setGuide] = useState(() =>
-    incoming || location.hash || localStorage.getItem('murmur-tour') ? -1 : 0,
+  const [intro, showIntro] = useState(() =>
+    !incoming && !editionLink && !location.hash && !preference('murmur-tour'),
   )
-  const [hint, setHint] = useState(() => !localStorage.getItem('murmur-hint'))
+  const introButton = useRef<HTMLButtonElement>(null)
   const { feedback, toggleFeedback, snapSound } = useFeedback()
-  useLayoutEffect(() => {
-    if (!settings && !search) return
-    const panel = document.querySelector<HTMLElement>(search ? 'main > .search' : 'main > .sheet')
-    if (!panel) return
-    const previous = document.activeElement
-    const cycle = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || panel.querySelector(':popover-open')) return
-      const items = [...panel.querySelectorAll<HTMLElement>('button, input, a[href], select, summary')]
-        .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length)
-      if (document.activeElement === items[event.shiftKey ? 0 : items.length - 1]) {
-        event.preventDefault()
-        items[event.shiftKey ? items.length - 1 : 0]?.focus()
-      }
-    }
-    panel.addEventListener('keydown', cycle)
-    const siblings = [...panel.parentElement!.children].filter(
-      (el): el is HTMLElement => el instanceof HTMLElement && el !== panel && !el.inert,
-    )
-    siblings.forEach(el => { el.inert = true })
-    panel.querySelector<HTMLElement>(search ? 'input' : 'button')?.focus()
-    return () => {
-      panel.removeEventListener('keydown', cycle)
-      siblings.forEach(el => { el.inert = false })
-      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
-    }
-  }, [settings, search, healthOpen])
+  const searchPanel = useRef<HTMLElement>(null)
+  const settingsPanel = useRef<HTMLElement>(null)
+  useModalFocus(searchPanel, search, 'input')
+  useModalFocus(settingsPanel, settings, '.settings-close')
   function finish() {
-    setGuide(-1)
-    localStorage.setItem('murmur-tour', '1')
+    showIntro(false)
+    remember('murmur-tour', '1')
   }
   const [picker, setPicker] = useState(false)
   const [trace, setTrace] = useState<Session>()
+  const visiblePage = useVisible()
+  const [reportHours, setReportHours] = useState<(typeof ranges)[number]>(incoming?.hours ?? 24)
+  const fixedWindow = tab === 'Briefing' ? (briefKey === undefined ? '24h edition' : '24h sample')
+    : tab === 'Emerging' ? 'News 3h · Posts 2h'
+    : tab === 'Topics' && lens === 'Compare' ? '24h sample' : undefined
   const pulse = usePulse(!!trace),
-    m = useTimeMachine(live && !trace, incoming?.hours),
-    data = live ? pulse.data : (m.moment ?? pulse.data)
+    m = useTimeMachine(live && !trace, incoming?.depth ?? (incoming?.at ? 168 : 24)),
+    data = live ? pulse.data : (m.moment ?? emptySnapshot)
+  const bookmarks = usePins(pulse.data)
+  const awaitingPulse = live && !pulse.data.asOf && !offline
   const sourceLabel = useMemo(() => summarizeHealth(pulse.data).label, [pulse.data])
   const { clusters, discovery, asOf } = data
   const geographic = earthMode && tab === 'Globe'
-  const news = useMemo(
+  const eventReports = useMemo(() => new Map(evolution
+    ? pulse.data.news?.map(r => [reportKey(r.url),r] as const) : []),[evolution,pulse.data.news])
+  const allNews = useMemo(
     () =>
-      geographic && showNews
-        ? newsByCountry(pulse.data.news ?? [], asOf, m.hours, section, localOnly, highOnly, crossOnly)
+      geographic
+        ? newsByCountry(pulse.data.news ?? [], asOf, reportHours, section, localOnly, highOnly, crossOnly)
         : undefined,
-    [geographic, showNews, pulse.data.news, asOf, m.hours, section, localOnly, highOnly, crossOnly],
+    [geographic, pulse.data.news, asOf, reportHours, section, localOnly, highOnly, crossOnly],
   )
-  const allOrigins = useMemo(
-    () => (geographic && !showNews ? origins(data, m.frames, m.start) : new Map<number, Origin[]>()),
-    [geographic, showNews, data, m.frames, m.start],
-  )
-  const originMap = useMemo(
-    () => (profilesOnly ? profileOrigins(allOrigins) : allOrigins),
-    [profilesOnly, allOrigins],
-  )
-  const earth = geographic ? (news ?? originMap) : undefined
+  const news = useMemo(()=>allNews && regional(allNews,area),[allNews,area])
+  const publishers = useMemo(()=>pulse.data.health?.regional && localPublishers(pulse.data.health.regional),[pulse.data.health])
+  const earth = news
   const activeCountry = earth?.has(country) ? country : -1
   const [homeLon, homeLat] = useMemo(() => earthCenter(earth), [earth])
   const tracking = useMemo(() => trackConversation(m.frames, target), [m.frames, target])
-  const group = live ? discovery.groups.find((g) => g.key === target?.key) : tracking[m.index]
+  const group = live ? discovery.groups.find((g) => g.key === target?.key) : m.moment && tracking[m.index]
   const first = tracking.findIndex(Boolean)
   const signals = useMemo(() => emerging(data), [data])
+  const newsSignals = useMemo(() => tab === 'Emerging' ? emergingNews(pulse.data.news ?? [], asOf) : [],
+    [tab, pulse.data.news, asOf])
+  const [sharedHistory, setSharedHistory] = useState(!!incoming?.at)
+  const visit = useVisit(data, signals, live && !trace && !offline && !pulse.error && !sharedHistory)
   const alerts = signals.filter((s) => s.strong)
   function openTrace(initial = group) {
     m.pause()
@@ -185,6 +199,7 @@ export default function Atlas() {
     setSearch(false)
     setPicker(false)
     setTrace({
+      opener: document.activeElement instanceof HTMLElement ? document.activeElement : undefined,
       snapshot: data,
       frames: m.frames.filter((f) => f.asOf <= asOf),
       initial,
@@ -199,6 +214,7 @@ export default function Atlas() {
     const { at, hours, country, story, brief, trace, section, local, high, cross } = incoming
     if ((at || trace) && !m.first && !m.error) return
     handled.current = true
+    setSharedHistory(false)
     const snapshot = at ? m.frames[frameAt(m.frames, at)] : pulse.data
     if (!snapshot || (at && (snapshot.asOf > at || at - snapshot.asOf > 30 * 60000))) {
       notify('This moment is no longer available. Showing the live globe.')
@@ -233,7 +249,7 @@ export default function Atlas() {
     if (at) { setLive(false); m.jump(snapshot.asOf) }
   }, [pulse.data, m.first, m.frames, m.loading, m.error])
   function closeTrace() {
-    history.replaceState(null, '', location.pathname + location.search)
+    history.replaceState(history.state, '', location.pathname + location.search)
     setTrace(undefined)
   }
   useEffect(() => {
@@ -271,47 +287,57 @@ export default function Atlas() {
     window.addEventListener('hashchange', route)
     return () => window.removeEventListener('hashchange', route)
   }, [discovery.groups, m.frames, m.loading])
-  const drift = tab === 'Discover',
-    directory = !drift && tab !== 'Globe',
+  const directory = tab !== 'Globe',
     focus = selected >= 0
   const l = layout(w, h, zoom, focus),
     { c, snap, mobile } = l
+  const full = expanded || (!collapsed && !mobile && !directory && h >= 780)
+  const footerHeight = full ? 144 : 40
+  const pinHeight = bookmarks.rows.length ? 48 : 0
+  const timelineHeight = footerHeight + pinHeight
+  const landscape = mobile && w >= 560 && h <= 500
+  const newsTop = snap(Math.max(210, Math.min(h * .61, h - timelineHeight - 140)))
+  const deckTop = snap(Math.max(176, Math.min(h * .60, h - timelineHeight - 154)))
+  const Dossier = mobile ? 'details' : 'aside'
   if (tab === 'Globe' && !mobile) {
     l.cy = snap((h + 16) / 2)
     l.radius = Math.max(
       8,
-      snap(Math.min(352, w * 0.239, (h - (geographic ? 304 : 224)) / 2) * zoom * (focus ? 1.12 : 1)),
+      snap(Math.min(352, w * 0.239, (h - pinHeight - (geographic ? 304 : 224)) / 2) * zoom * (focus ? 1.12 : 1)),
     )
   }
-  if (tab === 'Globe' && mobile && !focus) {
-    const bottom = geographic ? h * 0.61 - 48 : h * 0.59
+  if (tab === 'Globe' && mobile) {
+    const bottom = geographic ? newsTop - 42 : deckTop - (focus ? 42 : 8)
     l.cy = snap((132 + bottom) / 2)
     l.radius = Math.max(c * 6, snap(Math.min(w * 0.47, (bottom - 144) / 2) * zoom))
   }
-  if (mobile && w >= 560 && h <= 500 && !directory) {
-    const bottom = h - (geographic ? 72 : 32)
+  if (landscape && !directory) {
+    const bottom = h - timelineHeight - (geographic ? 42 : 0)
     l.cx = snap(w * 0.25)
     l.cy = snap((132 + bottom) / 2)
     l.radius = snap(Math.min(w * 0.22, Math.max(36, (bottom - 138) / 2)) * zoom)
-  } else if (mobile && drift) {
-    const bottom = Math.max(210, h * 0.38, h - 396)
-    l.cy = snap((132 + bottom) / 2)
-    l.radius = snap(Math.min(w * 0.45, (bottom - 138) / 2) * zoom)
   }
   const cx = l.cx
-  const full = expanded || (!collapsed && !mobile && !directory)
   const canFold=!!news && activeCountry<0 && !mobile
   const leftClosed=canFold && folded
   const rightClosed=canFold && viewHidden
-  const wideMap=leftClosed||rightClosed
-  const mapOnly=leftClosed&&rightClosed
-  if(wideMap){
-    const left=leftClosed?64:Math.min(288,w*.25-24)+24
-    const right=rightClosed?64:Math.min(304,w*.25-24)+24
-    const bottom=h-(full?88:32)-(mapOnly?8:56)
-    l.cx=snap((w+left-right)/2)
-    l.cy=snap((112+bottom)/2)
-    l.radius=Math.max(c,snap(Math.min((w-left-right)/2,(bottom-112)/2)*zoom))
+  const panels = usePanels(canFold,leftClosed,rightClosed)
+  const space = panelSpace(w,panels.left,panels.right)
+  if (space.any) {
+    // Compute the globe and the controls from the same interpolated edges.
+    const bottom = h - timelineHeight - blend(56,8,space.both)
+    l.cx = snap(blend(cx,(w+space.left-space.right)/2,space.any))
+    l.cy = snap(blend(l.cy,(112+bottom)/2,space.any))
+    const radius = Math.min((w-space.left-space.right)/2,(bottom-112)/2)*zoom
+    l.radius = Math.max(c,snap(blend(l.radius,radius,space.any)))
+  }
+  l.flat = geographic && flat
+  if (geographic && projection > 0) {
+    const width = mobile ? (w>=560 && h<=500 ? w/2 : w) :
+      w-space.left-space.right
+    const height = mobile ? (landscape ? h - timelineHeight - 170 : newsTop - 182) : h - pinHeight - 290
+    const mapRadius = Math.max(60,Math.min(width/2-c,height))*zoom
+    l.radius = snap(l.radius + (mapRadius-l.radius)*projection)
   }
   const { cy, radius: r } = l
   const points = project(yaw, pitch, locations)
@@ -319,17 +345,6 @@ export default function Atlas() {
   const related = (i: number) =>
     active.filter((a) => a.id !== i).sort((a, b) => map.affinity[i][b.id] - map.affinity[i][a.id])
   const growth = (t: Cluster) => t.history[23] - t.history[22]
-  const covered = active.filter((t) => discovery.groups.some((g) => g.anchor === t.id))
-  const tour = (covered.length > 1 ? covered : active).slice().sort((a, b) => surprise(b) - surprise(a))
-  function surprise(t: Cluster) {
-    return (
-      growth(t) +
-      Math.log1p(t.score) * (1 - (related(t.id)[0] ? map.affinity[t.id][related(t.id)[0].id] : 0))
-    )
-  }
-  useEffect(() => {
-    if (drift && !focus && tour[0]) pick(tour[0].id, undefined, 'Discover')
-  }, [drift, focus, clusters])
   const current = clusters[selected]
   const neighbors = focus
     ? related(selected)
@@ -346,10 +361,15 @@ export default function Atlas() {
       ),
     [clusters, pulse.data.media, bad],
   )
+  const searchPosts = useMemo(() => search ? pool.map(entry => entry.post) : [], [search, pool])
   const deck = useRef<HTMLElement>(null)
+  const deckPointer = useRef(false)
+  const [storyIndex, setStoryIndex] = useState(0)
   const [page, setPage] = useState(0)
+  // A deliberate camera change starts a new reading context, even when idle motion is off.
+  const [viewpoint, refreshViewpoint] = useState(0)
   const cardRows = !mobile && !focus && h >= 680 ? 3 : 2
-  const cardBand = h - (full ? 88 : 32) - 112
+  const cardBand = h - timelineHeight - 112
   const visibleIds = points
     .map((p, i) =>
       p.z > 0.16 && Math.abs(p.x * r) < cx && cy + p.y * r >= 104 && cy + p.y * r < h - (full ? 88 : 32)
@@ -357,20 +377,8 @@ export default function Atlas() {
         : -1,
     )
     .join(',')
-  const stopGroup = drift ? discovery.groups.find((g) => g.anchor === selected) : undefined
-  const cards = useMemo(() => {
-    if (stopGroup && current)
-      return choose(
-        stopGroup.stories.map((post) => ({
-          post,
-          item: current,
-          image: bad.includes(pulse.data.media?.[post.url] ?? '')
-            ? undefined
-            : pulse.data.media?.[post.url],
-        })),
-        0,
-        1,
-      )
+  const wanted = useMemo(() => {
+    if (geographic || directory) return []
     const visible = new Set(visibleIds.split(',').map(Number))
     const choices = target
       ? (group?.stories ?? []).map(
@@ -378,10 +386,8 @@ export default function Atlas() {
         )
       : focus
         ? pool.filter((e) => e.item === current)
-        : mobile
-          ? pool
-          : pool.filter((e) => visible.has(e.item.id))
-    const entries = choose(choices, page, drift ? 1 : mobile || focus ? 3 : cardRows * 2)
+        : pool.filter((e) => visible.has(e.item.id))
+    const entries = choose(choices.filter(({post}) => post.published <= asOf && asOf - post.published < reportHours * hour), page, mobile || focus ? 3 : cardRows * 2, asOf)
     if (focus || mobile) return entries
     // Assign the leftmost topics to the left rail and keep each rail in latitude order.
     entries.sort((a, b) => points[a.item.id].x - points[b.item.id].x)
@@ -389,25 +395,54 @@ export default function Atlas() {
     const left = entries.splice(0, Math.ceil(entries.length / 2)).sort(byY)
     entries.sort(byY)
     return left.flatMap((entry, i) => (entries[i] ? [entry, entries[i]] : [entry]))
-  }, [pool, page, current, group, target, mobile, drift, focus, cardRows, visibleIds, stopGroup])
+  }, [reportHours, geographic, directory, pool, page, current, group, target, mobile, focus, cardRows, visibleIds, asOf])
+  const freezeCards = !visiblePage || !!evolution || !!trace || hover >= 0 || held || paused || settings || search
+  const cards = useStaggeredCards(wanted,
+    [tab,geographic,selected,target?.key,reportHours,mobile,cardRows,live,viewpoint].join(':'),
+    freezeCards, !live || geographic || directory)
+  const shownStory = Math.min(storyIndex, Math.max(0, cards.length - 1))
+  function moveStory(index: number) {
+    const rail = deck.current
+    const slide = rail?.children[index] as HTMLElement | undefined
+    const first = rail?.firstElementChild as HTMLElement | undefined
+    if (!rail || !slide || !first) return
+    rail.scrollTo({ left: slide.offsetLeft - first.offsetLeft, behavior: 'smooth' })
+    setStoryIndex(index)
+  }
   const bars = useMemo(
     () =>
       Array.from({ length: 240 }, (_, i) => {
         const time = m.start + ((m.end - m.start) * i) / 239,
           idx = frameAt(m.frames, time),
           f = m.frames[idx]
-        if (!f || time - f.asOf > hour / 2) return -1
-        if (target) return tracking[idx]?.stories.filter((s) => time - s.published < hour).length ?? 0
+        if (!f || time - f.asOf > historyGap) return -1
+        if (target) return tracking[idx]?.stories.filter((s) => s.published <= time && time - s.published < hour).length ?? 0
         return focus
           ? f.clusters[selected].history[23]
           : f.clusters.reduce((a, t) => a + t.history[23], 0)
       }),
-    [m.frames, selected, target, tracking],
+    [m.frames, m.start, m.end, selected, target, tracking],
   )
+  const relatedSnapshot = evolution && evolution.at < data.discovery.asOf
+    ? m.frames[frameAt(m.frames,evolution.at)] : data
+  const eventMatch = useMemo(() => {
+    if (!evolution || !relatedSnapshot || relatedSnapshot.discovery.asOf > evolution.at) return
+    const {report, story, at} = evolution
+    const reports = story?.shared?.reports ?? story?.reports ?? [report]
+    const urls = new Set(reports.filter(r => r.published <= at && r.seen <= at).map(r => reportKey(r.url)))
+    const groups = relatedSnapshot.discovery.groups
+    const exact = groups.find(g => g.stories.some(p => p.published <= at && urls.has(reportKey(p.url))))
+    if (exact) return {group:exact, inferred:false}
+    const match = report.eventId && groups.find(g => g.relatedEvents?.includes(report.eventId!))
+    if (match) return {group:match, inferred:true}
+  },[evolution,relatedSnapshot])
+  const relatedConversation = eventMatch?.group
   const progress = live ? 1 : (m.at - m.start) / (m.end - m.start || 1)
   function pick(i: number, g?: Conversation, mode = 'Globe') {
-    driftStart.current = tick
-    if (i >= 0 && mode === 'Globe') setEarth(false)
+    if (i >= 0 && mode === 'Globe') {
+      if (intro) finish()
+      setEarth(false)
+    }
     setCountry(-1)
     select(i)
     setTarget(g)
@@ -416,6 +451,7 @@ export default function Atlas() {
       collapse(false)
       if (mode !== 'Briefing') setBriefKey(undefined)
     }
+    if (mode === 'Topics') setLens('Topics')
     setTab(mode)
     setPicker(false)
     setSearch(false)
@@ -423,34 +459,154 @@ export default function Atlas() {
     preview(-1)
     hold(false)
     setPage(0)
-    setZoom(1)
+    if (mode === 'Globe' && tab === mode && i < 0 && !focus && activeCountry < 0)
+      fly({...pose, zoom:1, projection:Number(geographic && flat)})
+  }
+  function navigate(mode: string, action?: () => void) {
+    transitionPage('page', views.indexOf(mode) - views.indexOf(tab), action ?? (() => {
+      finish()
+      setBriefKey(undefined)
+      changeTab(mode)
+    }))
   }
   function changeTab(mode: string) {
-    pick(mode === 'Discover' ? (tour[0]?.id ?? -1) : -1, undefined, mode)
+    pick(-1, undefined, mode)
   }
-  function next(random: boolean, dir = 1) {
-    const choices = tour.filter((t) => t.id !== selected)
-    const next = random
-      ? choices[Math.floor(Math.random() * choices.length)]
-      : tour[(tour.findIndex((t) => t.id === selected) + dir + tour.length) % tour.length]
-    if (next) pick(next.id, undefined, 'Discover')
+  function focusReport(code:string,url:string,time?:number) {
+    setArea(undefined)
+    changeTab('Globe')
+    setEarth(true)
+    setSection('All news')
+    setHighOnly(false)
+    setLocalOnly(false)
+    setCrossOnly(false)
+    fold(false)
+    setCountry(countries.findIndex(c => c.code === code))
+    setHeadline(url)
+    if (time) {
+      setLive(false)
+      m.jump(time)
+    } else setReportHours(168)
   }
-  function scale(f: number) {
-    setZoom((z) => clamp(z * f, geographic ? 1 : 0.65, geographic ? 16 : 2.5))
+  function openSearchResult(target: SearchResult['destination']) {
+    if (target.kind === 'topic') return pick(target.id)
+    if (target.kind === 'conversation') return pick(target.group.anchor, target.group)
+    if (target.kind === 'post') {
+      window.open(target.url, '_blank', 'noopener,noreferrer')
+      setSearch(false)
+      return
+    }
+    if (target.kind === 'publisher') return
+    if (target.kind === 'story') return focusReport(target.report.code, target.report.url, live ? undefined : asOf)
+    changeTab('Globe')
+    setEarth(true)
+    setSection(target.kind === 'category' ? target.category : 'All news')
+    setArea(target.kind === 'region' ? target.area : undefined)
+    setLocalOnly(false)
+    setHighOnly(false)
+    setCrossOnly(false)
+    fold(false)
+    hideView(false)
+    if (target.kind === 'country' || target.kind === 'city') {
+      const report = target.kind === 'city' ? target.report : undefined
+      if (live) setReportHours(168)
+      const id = target.kind === 'country' ? target.id : countries.findIndex(c => c.code === target.report.code)
+      if (!pulse.data.news?.some(item => item.code === countries[id]?.code && item.seen <= asOf))
+        notify('No monitored reports for this place in the available coverage.')
+      setCountry(id, report?.cityPoint ? { name: report.place, point: report.cityPoint } : undefined)
+    }
+  }
+
+  const navigation = { tab, earthMode, selected, target, country, city, area, section, flat,
+    highOnly, crossOnly, localOnly, headline, lens, briefKey, live, at: m.at, depth: m.hours, hours: reportHours,
+    folded, viewHidden, collapsed, expanded }
+  const navigationKey = JSON.stringify([tab, tab === 'Globe' && [earthMode, selected, target?.key, country,
+    city?.name, area?.name, section, flat, headline], tab === 'Topics' && lens, tab === 'Briefing' && briefKey])
+  useNavigation(navigationKey, navigation, state => {
+    setTab(state.tab)
+    setEarth(state.earthMode)
+    select(state.selected)
+    setTarget(state.target)
+    updateCountry(state.country)
+    setCity(state.city)
+    setArea(state.area)
+    setSection(state.section)
+    setFlat(state.flat)
+    setHighOnly(state.highOnly)
+    setCrossOnly(state.crossOnly)
+    setLocalOnly(state.localOnly)
+    setHeadline(state.headline)
+    setLens(state.lens)
+    setBriefKey(state.briefKey)
+    fold(state.folded)
+    hideView(state.viewHidden)
+    collapse(state.collapsed)
+    expand(state.expanded)
+    setSettings(false)
+    setSearch(false)
+    setPicker(false)
+    setTrace(undefined)
+    showEvolution(undefined)
+    preview(-1)
+    hold(false)
+    m.pause()
+    setReportHours(state.hours)
+    m.changeRange(state.depth, state.live ? undefined : state.at)
+    setLive(state.live)
+  })
+  function moveWorld(e: React.PointerEvent) {
+    const prev = touch.current.get(e.pointerId)
+    if (!prev) {
+      const idx = hit.current(e.clientX, e.clientY) ?? -1
+      canvas.current!.style.cursor = idx >= 0 ? 'pointer' : 'grab'
+      if (hover !== idx) {
+        preview(idx)
+        if (idx >= 0) snapSound()
+      }
+      return
+    }
+    preview(-1)
+    canvas.current!.style.cursor = 'grabbing'
+    const dx = e.clientX - prev[0],
+      dy = e.clientY - prev[1]
+    if (!moved.current && Math.abs(dx) + Math.abs(dy) < 4) return
+    moved.current = true
+    resumeRotation.current = performance.now() + 1800
+    const other = [...touch.current.values()].find((a) => a !== prev)
+    if (other)
+      scale(
+        Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
+          Math.max(1, Math.hypot(prev[0] - other[0], prev[1] - other[1])),
+      )
+    else {
+      const rate = (l.flat ? Math.PI : 1) / r
+      steer(p => ({...p, yaw:p.yaw + dx*rate, pitch:clamp(p.pitch + dy*rate, -1.5, 1.5)}))
+    }
+    touch.current.set(e.pointerId, [e.clientX, e.clientY])
+  }
+
+  const resumeRotation = useRef(0)
+  function scale(f: number, gradual = false) {
+    const scaled = (value:number) => clamp(value*f, geographic ? 1 : 0.65, geographic ? 16 : 2.5)
+    if (gradual) {
+      // Repeated key presses accumulate against the destination, even between frames.
+      const target = animation.current?.to ?? pose
+      fly({...target, zoom:scaled(target.zoom)}, false, 200)
+    } else {
+      steer(p => ({...p, zoom:scaled(p.zoom)}))
+    }
   }
   useEffect(() => {
     const sync = () => resize(viewSize())
-    const reduce = () => pause(reduced.matches)
     window.addEventListener('resize', sync)
-    reduced.addEventListener('change', reduce)
     return () => {
       window.removeEventListener('resize', sync)
-      reduced.removeEventListener('change', reduce)
     }
   }, [])
   useEffect(() => {
     if (
-      (geographic && (activeCountry >= 0 || zoom > 1)) ||
+      !visiblePage || evolution ||
+      (geographic && (flat || area || activeCountry >= 0 || zoom > 1)) ||
       hover >= 0 ||
       trace ||
       paused ||
@@ -461,59 +617,60 @@ export default function Atlas() {
       search
     )
       return
-    const id = setInterval(() => step((t) => t + 1), 1000 / 12)
-    return () => clearInterval(id)
-  }, [geographic, zoom, activeCountry, hover, trace, paused, directory, live, held, settings, search])
-  useEffect(() => {
-    if (!tick) return
-    if (drift && tick - driftStart.current >= 240) {
-      driftStart.current = tick
-      next(false)
+    // Drive the camera by elapsed time and keep the particle clock at 12 Hz.
+    const interval = 1000 / rotationHz
+    let last = performance.now(), next = last + interval, particleTime = 0
+    let frame = requestAnimationFrame(advance)
+    function advance(now: number) {
+      frame = requestAnimationFrame(advance)
+      if (now < next) return
+      const elapsed = Math.min(now - last, 100)
+      next = now + interval - (now - next) % interval
+      last = now
+      particleTime += elapsed
+      if (particleTime >= 1000/12) {
+        particleTime %= 1000/12
+        step(t => t + 1)
+      }
+      if (!animation.current && activeCountry < 0 && !focus && !touch.current.size && now >= resumeRotation.current)
+        setPose(p => ({...p, yaw:p.yaw + rotationSpeed * elapsed/1000}))
     }
-    if (activeCountry < 0 && !focus && !touch.current.size && tick % 4 === 0)
-      camera(([y, p]) => [y + 0.006, p])
-  }, [tick])
+    return () => cancelAnimationFrame(frame)
+  }, [visiblePage, evolution, geographic, flat, area, zoom, activeCountry, focus, hover, trace, paused, directory, live, held, settings, search])
   useEffect(() => {
-    if (drift || trace || hover >= 0 || !live || held || paused || settings || search || directory)
+    if (!visiblePage || evolution || geographic || trace || hover >= 0 || !live || held || paused || settings || search || directory)
       return
     const timer = setInterval(() => {
       setPage((p) => p + 1)
     }, 10000)
     return () => clearInterval(timer)
-  }, [hover, trace, live, held, paused, settings, search, tab, selected])
-  useEffect(() => {
+  }, [visiblePage, evolution, geographic, hover, trace, live, held, paused, settings, search, tab, selected])
+  const previousMode = useRef(geographic)
+  useLayoutEffect(() => {
+    const changedMode = previousMode.current !== geographic
+    previousMode.current = geographic
     if (keepView.current) {
       keepView.current = false
       return
     }
+    if (directory) {
+      fly({...pose, projection:0, zoom:1}, true)
+      return
+    }
     const place = countries[Math.max(0, activeCountry)]
+    const switching = geographic && !changedMode && projection !== Number(flat)
+    const manualZoom = switching && !area && activeCountry < 0 && zoom > 1
     const [lon, lat] = geographic
       ? city && activeCountry > 0
-        ? [city.point[0] * rad, city.point[1] * rad]
-        : place.code
-          ? [place.lon * rad, place.lat * rad]
-          : [homeLon, homeLat]
-      : focus
-        ? map.coords[selected]
-        : [0, 0]
-    const targetScale = geographic && activeCountry > 0 ? (city ? 10 : 5) : zoom
-    const to = nearestAngle(yaw, -lon)
-    let n = reduced.matches ? 6 : 0
-    function fly() {
-      const f = n / 6
-      if (targetScale !== zoom) setZoom(zoom + (targetScale - zoom) * f)
-      camera([yaw + (to - yaw) * f, pitch + (lat - pitch) * f])
-      sweep(n === 6 ? 0 : f)
-    }
-    fly()
-    if (n === 6) return
-    const timer = setInterval(() => {
-      n++
-      fly()
-      if (n === 6) clearInterval(timer)
-    }, 30)
-    return () => clearInterval(timer)
-  }, [selected, tab, geographic, activeCountry, city])
+        ? [city.point[0]*rad, city.point[1]*rad]
+        : activeCountry > 0 ? [place.lon*rad, place.lat*rad]
+          : area ? [area.lon*rad,area.lat*rad] : manualZoom ? [-yaw,pitch]
+          : flat ? [0,0] : [homeLon,homeLat]
+      : focus ? map.coords[selected] : [0,0]
+    const targetZoom = geographic && activeCountry > 0 ? (city ? (flat?16:10) : (flat?9:5))
+      : manualZoom ? zoom : geographic ? areaZoom : 1
+    fly({yaw:-lon, pitch:lat, zoom:targetZoom, projection:Number(geographic && flat)}, changedMode)
+  }, [selected, tab, geographic, activeCountry, city, flat, area])
   useLayoutEffect(() => {
     const nav = document.getElementById('main-views')
     const active = nav?.querySelector<HTMLElement>('[aria-current]')
@@ -522,6 +679,7 @@ export default function Atlas() {
   }, [tab, w])
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (trace) return
       if (e.key === 'Escape' && document.querySelector(':popover-open')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -533,7 +691,7 @@ export default function Atlas() {
         return
       }
       if (e.key === 'Escape') {
-        if (guide >= 0 && !settings && !search) {
+        if (intro && !settings && !search) {
           finish()
           return
         }
@@ -542,26 +700,26 @@ export default function Atlas() {
           setSearch(false)
         } else if (document.querySelector('details[open]'))
           document.querySelectorAll('details[open]').forEach((el) => el.removeAttribute('open'))
+        else if (tab === 'Emerging' && document.querySelector('.emerging-back'))
+          document.querySelector<HTMLButtonElement>('.emerging-back')?.click()
         else if (expanded) expand(false)
         else if (activeCountry >= 0) setCountry(-1)
         else if (focus) pick(-1)
         return
       }
-      if (settings || search || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      if (settings || search || isEditing(e.target)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (/^[1-6]$/.test(e.key)) {
-        finish()
-        setBriefKey(undefined)
-        changeTab(views[+e.key - 1])
+      if (/^[1-4]$/.test(e.key)) {
+        if (!e.repeat) navigate(views[+e.key - 1])
         return
       }
       if (e.key === '[' || e.key === ']') {
-        m.pause()
-        m.jump(m.end)
-        m.changeRange(
-          ranges[clamp(ranges.findIndex((v) => v === m.hours) + (e.key === '[' ? -1 : 1), 0, 3)],
-        )
-        setLive(true)
+        const currentRange = fixedWindow ? m.hours : reportHours
+        const next = ranges[clamp(ranges.indexOf(currentRange as typeof reportHours) + (e.key === '[' ? -1 : 1), 0, 3)]
+        if (fixedWindow) {
+          expand(true)
+          m.changeRange(next, live ? undefined : m.at)
+        } else setReportHours(next)
         return
       }
       if (!e.repeat && e.key.toLowerCase() === 't') {
@@ -571,33 +729,49 @@ export default function Atlas() {
         filter('')
         return
       }
-      if (!directory && (e.key === '+' || e.key === '=')) scale(1.1)
-      if (!directory && e.key === '-') scale(1 / 1.1)
+      if (!directory && (e.key === '+' || e.key === '=')) scale(1.1, true)
+      if (!directory && e.key === '-') scale(1 / 1.1, true)
       if (tab === 'Globe' && (e.target === canvas.current || e.target === document.body) && e.key.startsWith('Arrow')) {
         e.preventDefault()
         pause(true)
+        if (!geographic && !focus) refreshViewpoint(n => n+1)
         const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
         const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
-        camera([yaw + dx * 0.1, clamp(pitch + dy * 0.1, -1.5, 1.5)])
+        steer(p => ({...p, yaw:p.yaw + dx*0.1, pitch:clamp(p.pitch + dy*0.1, -1.5, 1.5)}))
         snapSound()
       }
       if (
         e.key === ' ' &&
         !(e.target instanceof HTMLButtonElement) &&
-        !(e.target instanceof HTMLElement && e.target.closest('summary'))
+        !(e.target instanceof HTMLElement && e.target.closest('summary, a[href], [role="button"]'))
       ) {
         e.preventDefault()
         if (live && !directory) pause(!paused)
-        else if (live) {
+        else if (live && m.canPlay) {
           setLive(false)
           expand(true)
           m.toggle()
-        } else m.toggle()
+        } else if (!live) m.toggle()
       }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  const [rendererVersion, resetRenderer] = useState(0)
+  useEffect(() => {
+    const el = canvas.current!
+    const lost = (event: Event) => event.preventDefault()
+    const restored = () => {
+      batch.current = null
+      resetRenderer(version => version + 1)
+    }
+    el.addEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    return () => {
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+    }
+  }, [])
   useLayoutEffect(() => {
     const el = canvas.current!
     batch.current ??= squares(el)
@@ -615,13 +789,15 @@ export default function Atlas() {
       directory,
       full,
       paths,
-      wipe,
+      projection,
       regions.current,
       earth,
     )
   }, [
     earth,
-    leftClosed,rightClosed,
+    flat,
+    rendererVersion,
+    l.cx, l.cy, l.radius,
     w,
     h,
     zoom,
@@ -633,7 +809,7 @@ export default function Atlas() {
     tab,
     full,
     paths,
-    wipe,
+    projection,
     yaw,
     pitch,
     dark,
@@ -643,7 +819,7 @@ export default function Atlas() {
     const ctx = overlay.current?.getContext('2d')
     if (!ctx) return
     ctx.clearRect(0, 0, w, h)
-    if (hover < 0 || directory) return
+    if (hover < 0 || directory || (projection > 0 && projection < 1)) return
     const style = getComputedStyle(canvas.current!.parentElement!)
     for (const [x, y, level] of regions.current.get(hover) ?? []) {
       ctx.fillStyle = style.getPropertyValue('--blue-' + (4 - level))
@@ -658,7 +834,7 @@ export default function Atlas() {
         if (hit.current(x + dx * c, y + dy * c) !== hover)
           ctx.fillRect(x + (dx === 1 ? c - 1 : 0), y + (dy === 1 ? c - 1 : 0), dx ? 1 : c, dy ? 1 : c)
     }
-  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters])
+  }, [hover, directory, w, h, tick, yaw, pitch, zoom, dark, clusters, flat, projection, earth, l.cx, l.cy, l.radius])
   function fail(url: string) {
     block((b) => (b.includes(url) ? b : [...b, url]))
   }
@@ -686,27 +862,54 @@ export default function Atlas() {
       return true
     })
     .slice(0, mobile ? 3 : 6)
-  const cw = snap(drift ? clamp(w * 0.29, 272, 376) : clamp(w * 0.218, 168, 272))
+  const cw = snap(clamp(w * 0.218, 168, 272))
   const ranged = active
     .map((t) => ({
       ...t,
-      count: m.hours >= 168 ? t.count : t.history.slice(-m.hours).reduce((a, b) => a + b, 0),
+      count: reportHours >= 168 ? t.count : t.history.slice(-reportHours).reduce((a, b) => a + b, 0),
     }))
     .filter((t) => t.count)
     .sort((a, b) => b.count - a.count)
+  const period = reportHours === 168 ? '7d' : reportHours + 'h'
+  const mappedTotal = useMemo(() => {
+    if (tab !== 'Topics' || (lens !== 'Countries' && lens !== 'Categories')) return undefined
+    return newsTiles(pulse.data.news ?? [], asOf, reportHours, lens === 'Countries')
+      .reduce((total, tile) => total + tile.count, 0)
+  }, [tab, lens, pulse.data.news, asOf, reportHours])
+  const geographicTotal = useMemo(() => {
+    if (!geographic) return undefined
+    const events = activeCountry >= 0 ? news?.get(activeCountry) ?? [] : [...(news?.values() ?? [])].flat()
+    const reports = events.flatMap(event => event.reports).filter(report =>
+      !city || (report.cityPoint && report.confidence !== 'Limited' && report.place === city.name))
+    return new Set(reports.map(report => reportKey(report.url))).size
+  }, [geographic, activeCountry, news, city])
+  let timelineCount: TimelineCount = { value: ranged.reduce((sum, topic) => sum + topic.count, 0), unit: 'post' }
+  if (geographic) {
+    timelineCount = { value: asOf ? geographicTotal : undefined, unit: 'report' }
+  } else if (tab === 'Topics' && lens === 'Compare') {
+    timelineCount = { value: sampleCount, unit: 'compared post', period: '24h' }
+  } else if (mappedTotal !== undefined) {
+    timelineCount = { value: mappedTotal, unit: 'report' }
+  } else if (tab === 'Briefing') {
+    timelineCount = briefKey === undefined ? { value: editionCount, unit: 'story', period: 'edition' }
+      : { value: discovery.scanned, unit: 'sampled post', period: '24h' }
+  } else if (tab === 'Emerging') {
+    timelineCount = { value: signals.length + newsSignals.length, unit: 'signal', period: 'scan' }
+  } else if (tab === 'Globe' && target) {
+    timelineCount = { value: group?.stories.filter(post => post.published <= asOf &&
+      asOf - post.published < reportHours * hour).length ?? 0, unit: 'matching post' }
+  } else if (tab === 'Globe' && focus) {
+    timelineCount = { value: ranged.find(topic => topic.id === selected)?.count ?? 0, unit: 'topic post', period }
+  }
   const day = (t: Cluster) => t.history.reduce((a, v) => a + v, 0)
   const delta = (t: Cluster) => day(t) - (t.previousDay ?? day(t))
-  const tone = (t: Cluster) =>
-    delta(t) > 0 ? (t.previousDay && day(t) > 1.5 * t.previousDay ? 1 : 2) : delta(t) === 0 ? 3 : 4
   const stops = cards.map((entry, i) => {
     const id = focus ? selected : entry.item.id,
       p = points[id],
       right = focus ? i !== 1 : i % 2 === 1,
       upper = focus ? i === 0 : i < 2
     const count = Math.ceil((cards.length - Number(right)) / 2)
-    const y = drift
-      ? cy
-      : focus
+    const y = focus
         ? snap(cy + (upper ? -1 : 1) * Math.min(184, (h - 176) * 0.245))
         : snap(104 + (cardBand * (Math.floor(i / 2) + 0.5)) / count)
     const x = right ? snap(w - cw - w * 0.035) : snap(w * 0.035)
@@ -724,41 +927,93 @@ export default function Atlas() {
     }
   })
 
-  const matches = (s: string) => s.toLowerCase().includes(query.trim().toLowerCase())
-  function previewCard(e?: Entry) {
-    return e && <Card key={e.post.url} entry={e} now={asOf} fail={fail} pick={() => pick(e.item.id)} />
+  function openStory(report:NewsReport, cutoff?:number, options?:StoryOptions) {
+    m.pause()
+    const at = cutoff ?? asOf
+    const story = options?.story ?? newsByCountry(pulse.data.news ?? [], at, 168, 'All news')
+      .get(countries.findIndex(c => c.code === report.code))
+      ?.find(item => item.reports.some(candidate => reportKey(candidate.url) === reportKey(report.url)))
+    if (live && !offline && !options?.resume && report.eventId) visit.openedEvent(report.eventId, at)
+    showEvolution({ ...options, story, report, at })
+    bookmarks.openStory(report,at)
   }
-  const minTile = Math.ceil(40 / c) + 1
-  const top = snap(mobile ? 222 : 176),
-    gap = 4 * c
-  const columns = Math.max(minTile, Math.floor((w - gap * 2) / c))
-  const available = Math.max(48, h - top - (full ? (mobile ? 126 : 96) : mobile ? 36 : 48))
-  const rows = Math.max(
-    Math.floor(available / c),
-    minTile * Math.ceil(active.length / Math.floor(columns / minTile)),
-  )
+  function openPinned(row:PinRow) {
+    const latest = pulse.data
+    if ('report' in row) {
+      openStory(row.report,latest.asOf || row.pin.through,{
+        resume:!!row.report.eventId && !offline,
+        updateSummary:row.change,
+      })
+    } else if (row.group) {
+      m.pause()
+      setTrace({
+        snapshot:latest, frames:m.frames.filter(frame => frame.asOf <= latest.asOf),
+        initial:row.group, topic:row.group.anchor, replay:false, resume:true, updateSummary:row.change,
+      })
+    }
+  }
+
   return (
-    <ShareContext.Provider value={{ hours: m.hours, at: live ? 0 : asOf, section, local: localOnly, high: highOnly, cross: crossOnly }}>
+    <PinsContext.Provider value={bookmarks}>
+    <EvolutionContext.Provider value={openStory}>
     <main
+      onPointerDownCapture={event => {
+        if (!(event.target as Element).closest('.geo-pin')) return
+        // Stop the target moving under the pointer. A tap still goes to the pin.
+        if (animation.current) steer(p => p)
+        touch.current.set(event.pointerId, [event.clientX, event.clientY])
+        moved.current = touch.current.size > 1
+      }}
+      onPointerMoveCapture={event => {
+        const start = touch.current.get(event.pointerId)
+        const world = canvas.current
+        if (!start || !world || world.hasPointerCapture(event.pointerId)) return
+        if (!event.buttons) {
+          touch.current.delete(event.pointerId)
+          return
+        }
+        if (Math.abs(event.clientX-start[0]) + Math.abs(event.clientY-start[1]) < 4) return
+        world.setPointerCapture(event.pointerId)
+        if (event.target !== world) moveWorld(event)
+      }}
+      onPointerUpCapture={event => {
+        if (event.target !== canvas.current) touch.current.delete(event.pointerId)
+      }}
+      onPointerCancelCapture={event => touch.current.delete(event.pointerId)}
       data-dark={dark}
+      data-unfolding={geographic && projection > 0 && projection < 1}
       data-paused={paused || !live}
       className={
         (tab === 'Globe' ? 'globe-screen ' : '') +
         (focus ? 'focus ' : '') +
         (cardRows === 3 ? 'six-up ' : '') +
         (geographic ? 'earth-view ' : '') +
-        (drift ? 'drift ' : '') +
         (expanded ? 'wide' : '') +
+        (landscape ? ' landscape' : '') +
         (!full ? ' compact' : '')
       }
       style={
         {
+          '--left-slide': -panels.left*110 + '%',
+          '--right-slide': panels.right*110 + '%',
           '--cw': cw + 'px',
+          '--mobile-news-top': newsTop + 'px',
+          '--mobile-deck-top': deckTop + 'px',
+          '--timeline-edge': 'calc(' + footerHeight + 'px + env(safe-area-inset-bottom))',
+          '--bar': 'calc(' + timelineHeight + 'px + env(safe-area-inset-bottom))',
           '--story-height': Math.floor(cardBand / cardRows / c) * c - 16 + 'px',
         } as React.CSSProperties
       }
     >
-      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? 'Geographic globe' : 'Semantic globe') : tab} · {live ? 'Live view' : 'Historical view'}</span>
+      {tab === 'Globe' && (geographic || !focus || awaitingPulse) &&
+        <h1 className="sr-only">{geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe'}</h1>}
+      <span role="status" className="sr-only">{tab === 'Globe' ? (geographic ? flat ? 'World map' : 'Geographic globe' : 'Semantic globe') : tab} · {live ? offline ? 'Saved snapshot' : pulse.error ? (pulse.data.asOf ? 'Cached view' : 'Offline') : sourceLabel : 'Historical view'}</span>
+      <a className="skip-control" href="#view-content" onClick={event => {
+        const view = document.getElementById('view-content')
+        if (!view) return
+        event.preventDefault()
+        view.focus({preventScroll:true})
+      }}>Skip to content</a>
       <a className="skip-control" href="#main-views">Skip to navigation</a>
       {tab === 'Globe' && (
         <select className="skip-control" aria-label={earth ? 'Explore a country' : 'Explore a topic'}
@@ -778,52 +1033,30 @@ export default function Atlas() {
       <canvas
         ref={canvas}
         className="world"
+        id={tab === 'Globe' ? 'view-content' : undefined}
         tabIndex={tab === 'Globe' ? 0 : undefined}
         aria-hidden={tab !== 'Globe'}
         role="group"
-        aria-description="Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region."
-        aria-label={geographic ? 'Interactive Earth globe' : 'Interactive topic globe'}
+        aria-description={l.flat ? 'Arrow keys pan. Plus and minus zoom. Use Filters to explore countries.' : 'Arrow keys rotate. Plus and minus zoom. Use Topics or the geographic list to select a region.'}
+        aria-label={geographic ? flat ? 'Interactive world map' : 'Interactive Earth globe' : 'Interactive topic globe'}
         onWheel={(e) => { if (!e.ctrlKey && !e.metaKey) scale(Math.exp(-e.deltaY * 0.001)) }}
         onPointerLeave={() => preview(-1)}
         onPointerDown={(e) => {
+          if (animation.current) steer(p => p)
           e.currentTarget.setPointerCapture(e.pointerId)
           touch.current.set(e.pointerId, [e.clientX, e.clientY])
           moved.current = touch.current.size > 1
         }}
-        onPointerMove={(e) => {
-          const prev = touch.current.get(e.pointerId)
-          if (!prev) {
-            const idx = hit.current(e.clientX, e.clientY) ?? -1
-            e.currentTarget.style.cursor = idx >= 0 ? 'pointer' : 'grab'
-            if (hover !== idx) {
-              preview(idx)
-              if (idx >= 0) snapSound()
-            }
-            return
-          }
-          preview(-1)
-          e.currentTarget.style.cursor = 'grabbing'
-          const dx = e.clientX - prev[0],
-            dy = e.clientY - prev[1]
-          if (!moved.current && Math.abs(dx) + Math.abs(dy) < 4) return
-          moved.current = true
-          const other = [...touch.current.values()].find((a) => a !== prev)
-          if (other)
-            scale(
-              Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
-                Math.max(1, Math.hypot(prev[0] - other[0], prev[1] - other[1])),
-            )
-          else camera([yaw + dx / r, clamp(pitch + dy / r, -1.5, 1.5)])
-          touch.current.set(e.pointerId, [e.clientX, e.clientY])
-        }}
-        onPointerCancel={(e) => touch.current.delete(e.pointerId)}
+        onPointerMove={moveWorld}
         onPointerUp={(e) => {
-          touch.current.delete(e.pointerId)
+          if (!touch.current.delete(e.pointerId)) return
+          if (moved.current && !geographic && !focus && !touch.current.size) refreshViewpoint(n => n+1)
           if (!moved.current) {
             snapSound(e.pointerType === 'touch')
             const id = hit.current(e.clientX, e.clientY) ?? -1
             if (geographic) {
               if (id > 0) setCountry(id)
+              else if (activeCountry > 0) { preview(-1); setCountry(-1) }
             } else pick(id)
           }
         }}
@@ -842,10 +1075,7 @@ export default function Atlas() {
           <button
             title="FESM — Four Eyes See More (Than Two)"
             aria-label="FESM home"
-            onClick={() => {
-              finish()
-              changeTab('Globe')
-            }}
+            onClick={() => navigate('Globe')}
           >
             <Wordmark />
           </button>
@@ -857,9 +1087,7 @@ export default function Atlas() {
               aria-current={tab === name ? "page" : undefined}
               aria-pressed={tab === name}
               onClick={(e) => {
-                finish()
-                setBriefKey(undefined)
-                changeTab(name)
+                navigate(name)
                 e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
               }}
             >
@@ -875,6 +1103,7 @@ export default function Atlas() {
             data-current={live && !offline && !pulse.error && sourceLabel.startsWith('Live')}
             onClick={() => {
               setSearch(false)
+              setFromSettings(false)
               showHealth(true)
               setSettings(!settings || !healthOpen)
             }}
@@ -883,7 +1112,7 @@ export default function Atlas() {
               ? 'History'
               : offline
                 ? 'Snapshot'
-                : pulse.error ? 'Cached' : sourceLabel}
+                : pulse.error ? (pulse.data.asOf ? 'Cached' : 'Offline') : sourceLabel}
           </button>
           {!live && (
             <Button
@@ -894,7 +1123,7 @@ export default function Atlas() {
                 setLive(true)
               }}
             >
-              Back to live
+              {offline ? 'Latest' : 'Back to live'}
             </Button>
           )}
           <button
@@ -915,6 +1144,7 @@ export default function Atlas() {
           <button
             aria-label="Settings"
             onClick={() => {
+              setFromSettings(false)
               showHealth(false)
               setSearch(false)
               setSettings(!settings || healthOpen)
@@ -928,10 +1158,11 @@ export default function Atlas() {
         </div>
       </header>
       <div className="bar-title">
-        <span className="prose">Timeline · Showing: past {m.hours === 168 ? '7d' : m.hours + 'h'}</span>
-        <Help view={news ? 'News' : geographic ? 'Geographic' : tab} />
+        {live && !trace && !offline && !pulse.error && tab === 'Globe' &&
+          <VisitPanel visit={visit} explore={g => pick(g.anchor,g)} openStory={focusReport}/>}
+        <Help view={tab === 'Briefing' && briefKey !== undefined ? 'Conversations' : geographic ? 'News' : tab === 'Topics' && lens === 'Compare' ? 'Compare' : tab} />
       </div>
-      {!pulse.ready && !pulse.error && !offline && (
+      {awaitingPulse && !pulse.error && (
         <div className="tip" role="status">
           <span className="loading">
             Loading posts <b />
@@ -940,80 +1171,60 @@ export default function Atlas() {
           </span>
         </div>
       )}
-      {pulse.error && !active.length && (
-        <div className="tourbox">
-          Couldn’t load posts. <Button onClick={pulse.refresh}>Retry</Button>
+      {awaitingPulse && pulse.error && (
+        <div className="tourbox" role="alert">
+          Couldn’t load posts. <Button onClick={() => { pulse.refresh(); if (m.error) m.retry() }}>Retry</Button>
         </div>
       )}
-      {guide >= 0 && !trace && !settings && !search && (
-        <section className="tourbox">
-          <strong>{steps[guide] + ' · ' + (guide + 1) + ' / 4'}</strong>
-          <p>
-            {
-              [
-                'Drag to rotate. Pick a blue region to read its posts.',
-                'Compare topic size and growth, then open a region.',
-                'Drift visits active regions. Pause or skip a stop.',
-                'Read the evidence, trace a story or compare communities.',
-              ][guide]
-            }
-          </p>
-          <Button
-            onClick={() => {
-              if (guide === 3) {
-                finish()
-                return
-              }
-              setGuide(guide + 1)
-              changeTab(steps[guide + 1])
-            }}
-          >
-            {guide === 3 ? 'Finish' : 'Next'}
-          </Button>
-          <Button level="tertiary" onClick={finish}>
-            Dismiss
-          </Button>
-        </section>
-      )}
-      {!geographic && hint && guide < 0 && tab === 'Globe' && !focus && (
-        <div className="hint">
-          Drag to rotate · Click a region · Scroll to zoom
-          <button
-            aria-label="Dismiss hint"
-            onClick={() => {
-              localStorage.setItem('murmur-hint', '1')
-              setHint(false)
-            }}
-          >
-            ×
-          </button>
-        </div>
+      {!awaitingPulse && <>
+      {intro && tab === 'Globe' && live && !trace && !settings && !search && !notice && (
+        <aside className="welcome" aria-labelledby="welcome-title">
+          <h2 id="welcome-title">Explore FESM</h2>
+          <p>{geographic
+            ? 'Drag to explore. Pick a country to see its headlines.'
+            : 'Drag to explore. Pick a topic to see what people are posting.'} Open Briefing for the day’s top stories.</p>
+          <Button ref={introButton} onClick={() => {
+            finish()
+            canvas.current?.focus({preventScroll:true})
+          }}>Got it</Button>
+        </aside>
       )}
       {tab === 'Globe' && (
         <div className="map-mode" role="group" aria-label="Globe model">
-          {['Semantic', 'Geographic'].map((label, i) => (
+          {(['Geographic', 'Semantic'] as const).map(label => {
+            const earthSelected = label === 'Geographic'
+            return (
             <Tab
               key={label}
-              aria-pressed={geographic === !!i}
+              aria-pressed={geographic === earthSelected}
               onClick={() => {
-                if (geographic !== !!i) {
-                  snapSound(mobile)
-                  pick(-1)
-                  setEarth(!!i)
-                }
+                remember('fesm-globe-mode', earthSelected ? 'geographic' : 'semantic')
+                if (geographic === earthSelected) return
+                snapSound(mobile)
+                pick(-1)
+                setEarth(earthSelected)
               }}
             >
               {label}
             </Tab>
-          ))}
+            )
+          })}
+          {!geographic && <Button className="explore-conversations" onClick={() => navigate('Briefing', () => readBrief())}>Explore conversations</Button>}
         </div>
       )}
       {earth && (
         <>
           <Geographic
-            key={news ? 'news' : activeCountry}
-            rightClosed={rightClosed} hideView={hideView}
-            folded={leftClosed}
+            area={area}
+            changeArea={value=>{
+              preview(-1)
+              setCountry(-1)
+              setArea(value)
+            }}
+            publishers={publishers}
+            panelSpace={space}
+            rightClosed={panels.right === 1} hideView={hideView}
+            folded={panels.left === 1}
             fold={fold}
             headline={headline}
             openHeadline={(id, url) => {
@@ -1021,11 +1232,9 @@ export default function Atlas() {
               setCountry(id)
               setHeadline(url)
             }}
-            earth={originMap}
-            hours={m.hours}
+            hours={reportHours}
             news={news}
             asOf={asOf}
-            hold={hold}
             crossOnly={crossOnly}
             toggleCross={() => {
               preview(-1)
@@ -1050,20 +1259,6 @@ export default function Atlas() {
               preview(-1)
               if (city) setCountry(country)
             }}
-            changeLayer={(value) => {
-              if (value !== showNews) {
-                setCountry(-1)
-                preview(-1)
-                setNews(value)
-              }
-            }}
-            all={allOrigins}
-            profilesOnly={profilesOnly}
-            toggle={() => {
-              setCountry(-1)
-              preview(-1)
-              setProfilesOnly(!profilesOnly)
-            }}
             l={l}
             yaw={yaw}
             pitch={pitch}
@@ -1077,54 +1272,60 @@ export default function Atlas() {
             }}
             hover={hover}
             preview={preview}
-            brief={({ group, snapshot }) => {
-              if (snapshot !== data) {
-                setLive(false)
-                m.jump(snapshot.asOf)
-              }
-              readBrief(group)
-            }}
-            trace={({ group, snapshot }) => {
-              m.pause()
-              setTrace({
-                snapshot,
-                frames: m.frames.filter((f) => f.asOf <= snapshot.asOf),
-                initial: group,
-                topic: -1,
-                replay: snapshot !== data || !live,
-              })
-            }}
           />
-          <div className={'earth-scale'+(mapOnly?' dock-scale':'')} style={wideMap&&!mapOnly?{left:l.cx}:undefined} role="group" aria-label="Map scale">
-            <button aria-label="Zoom out" onClick={() => scale(1 / 1.5)}>
+          <div className="earth-scale" style={canFold ? {
+            left:blend(l.cx,w-2*c,space.both),
+            transform:'translateX(' + (-50*(1+space.both)) + '%)',
+          } : undefined} role="group" aria-label="Map scale">
+            <div role="group" aria-label="Projection" className="projection">
+              <Tab aria-pressed={!flat} onClick={()=>{preview(-1);setFlat(false)}}>Globe</Tab>
+              <Tab aria-pressed={flat} onClick={()=>{preview(-1);setFlat(true)}}>Map</Tab>
+            </div>
+            <div className="zoom-controls" role="group" aria-label="Zoom">
+            <button aria-label="Zoom out" onClick={() => scale(1 / 1.5, true)}>
               −
             </button>
-            {['World', 'Region', 'Country'].map((name, i) => (
-              <button
-                key={name}
-                aria-pressed={i === (zoom < 1.6 ? 0 : zoom < 4 ? 1 : 2)}
-                onClick={() => {
-                  preview(-1)
-                  if (i === 0) {
-                    setCountry(-1)
-                    camera([-homeLon, homeLat])
-                  } else {
-                    if (i === 1 && activeCountry > 0) {
-                      updateCountry(-1)
-                      setCity(undefined)
-                      keepView.current = true
-                    }
-                    setZoom(i === 1 ? 2.5 : 6)
-                  }
-                }}
-              >
-                {name}
-              </button>
-            ))}
-            <button aria-label="Zoom in" onClick={() => scale(1.5)}>
-              +
+            <button ref={zoomTrigger} className="zoom-readout" popoverTarget="map-zoom-presets"
+              aria-label={Math.round(zoom * 100) + '% zoom. Choose a zoom preset'}
+              onClick={event => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                const menu = zoomMenu.current
+                if (!menu) return
+                menu.style.left = clamp(rect.left, 8, w - 168) + 'px'
+                menu.style.bottom = h - rect.top + c + 'px'
+              }}>
+              {Math.round(zoom * 100)}%
             </button>
-            <span>{Math.round(zoom * 100)}%</span>
+            <button aria-label="Zoom in" onClick={() => scale(1.5, true)}>+</button></div>
+            <div id="map-zoom-presets" className="zoom-presets" ref={zoomMenu} popover="auto"
+              role="group" aria-label="Zoom presets">
+              {(['World', 'Region', 'Country'] as const).map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={i === (area && activeCountry < 0 && Math.abs(zoom - areaZoom) < 0.01
+                    ? 1 : zoom < 1.6 ? 0 : zoom < 4 ? 1 : 2)}
+                  onClick={() => {
+                    preview(-1)
+                    if (name === 'World') {
+                      setArea(undefined)
+                      setCountry(-1)
+                      fly({zoom:1, yaw:flat ? 0 : -homeLon, pitch:flat ? 0 : homeLat, projection:Number(flat)})
+                    } else {
+                      if (name === 'Region' && activeCountry > 0) {
+                        updateCountry(-1)
+                        setCity(undefined)
+                        keepView.current = true
+                      }
+                      fly({...pose, projection:Number(flat), zoom:name === 'Region' ? 2.5 : 6})
+                    }
+                    zoomMenu.current?.hidePopover()
+                    zoomTrigger.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -1197,10 +1398,11 @@ export default function Atlas() {
                 </button>
               )
             })}
-          {focus && !drift && (
-            <aside className="dossier">
+          {focus && (
+            <Dossier className="dossier">
+              {mobile && <summary>{target ? (group?.name ?? 'No match') : topics[selected].name}</summary>}
               <button onClick={() => pick(-1)}>Globe →</button>
-              <h1>{target ? (group?.name ?? 'No match') : topics[selected].name}</h1>
+              <h1 className={mobile ? 'sr-only' : undefined}>{target ? (group?.name ?? 'No match') : topics[selected].name}</h1>
               {(group || discovery.groups.some((g) => g.anchor === selected)) && (
                 <button
                   onClick={() => openTrace(group ?? discovery.groups.find((g) => g.anchor === selected))}
@@ -1236,7 +1438,7 @@ export default function Atlas() {
                 <>
                   <p>
                     {ranged.find((t) => t.id === current.id)?.count ?? 0} posts ·{' '}
-                    {m.hours === 168 ? '7D' : m.hours + 'H'}{' '}
+                    {reportHours === 168 ? '7D' : reportHours + 'H'}{' '}
                     {growth(current) > 0 && (
                       <>
                         <i>▲</i> Rising
@@ -1261,19 +1463,10 @@ export default function Atlas() {
                 <button onClick={() => pick(neighbors[0].id)}>
                   Related · {topics[neighbors[0].id].name}
                 </button>
-              )}{' '}
-              <button
-                onClick={() => {
-                  filter('')
-                  setSearch(true)
-                }}
-              >
-                Search posts
-              </button>
-            </aside>
+              )}
+            </Dossier>
           )}
           {focus &&
-            !drift &&
             !mobile &&
             neighbors.map((t) => {
               const p = points[t.id],
@@ -1299,111 +1492,93 @@ export default function Atlas() {
                 </div>
               )
             })}
-          {drift && current && (
-            <section className="drift-controls">
-              <button aria-label="Previous region" onClick={() => next(false, -1)}>
-                ◀
-              </button>
-              <button onClick={() => pause(!paused)}>{paused ? 'Play' : 'Pause'}</button>
-              <button aria-label="Next region" onClick={() => next(false)}>
-                ▶
-              </button>
-              <progress aria-label="Time until next region" max="20" value={Math.floor((tick - driftStart.current) / 12)} />
-              <Button level={live ? 'primary' : 'secondary'} onClick={() => next(true)}>
-                Something else
-              </Button>
-            </section>
-          )}
-          {!cards.length && pulse.ready && (
+          {!cards.length && (pulse.ready || pulse.loaded) && (
             <div className="tip">Not enough posts for this view. Try another time or choose Topics.</div>
           )}
           <section
             ref={deck}
-            aria-label={drift ? "Featured story" : "Stories on the globe"}
-            onScrollEnd={() => {
-              if (mobile) snapSound(true)
+            aria-label="Stories on the globe"
+            aria-roledescription={mobile ? 'carousel' : undefined}
+            onScroll={event => {
+              if (!mobile) return
+              const rail = event.currentTarget
+              const slides = Array.from(rail.children) as HTMLElement[]
+              const left = rail.scrollLeft + (slides[0]?.offsetLeft ?? 0)
+              let index = 0
+              slides.forEach((slide, candidate) => {
+                if (Math.abs(slide.offsetLeft - left) < Math.abs(slides[index].offsetLeft - left)) index = candidate
+              })
+              setStoryIndex(index)
+            }}
+            onScrollEnd={() => { if (mobile) snapSound(true) }}
+            onKeyDown={event => {
+              if (!mobile || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+              event.preventDefault()
+              moveStory(clamp(shownStory + (event.key === 'ArrowRight' ? 1 : -1), 0, cards.length - 1))
             }}
             className="deck"
-            onMouseEnter={() => hold(true)}
+            onMouseEnter={() => { deckPointer.current = true; hold(true) }}
+            onMouseLeave={event => {
+              deckPointer.current = false
+              hold(event.currentTarget.contains(document.activeElement))
+            }}
             onFocus={() => hold(true)}
-            onBlur={() => hold(false)}
-            onMouseLeave={() => hold(false)}
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) hold(deckPointer.current)
+            }}
           >
             {cards.map((entry, i) => {
               const { x, y, id } = stops[i]
-              const match =
-                stopGroup ??
-                group ??
-                discovery.groups.find((g) => g.stories.some((p) => p.url === entry.post.url))
+              const match = discovery.groups.find((g) => g.stories.some((p) => p.url === entry.post.url))
               return (
                 <div
                   className={'slot' + (hover === id ? ' lit' : '')}
                   key={i}
+                  role={mobile ? 'group' : undefined}
+                  aria-label={mobile ? 'Story ' + (i + 1) + ' of ' + cards.length : undefined}
                   style={{ left: x, top: y }}
                   onMouseEnter={() => preview(id)}
                   onMouseLeave={() => preview(-1)}
                 >
                   <Card
-                    trace={() => {
-                      if (match) openTrace(match)
-                      else {
-                        setPicker(true)
-                        filter('')
-                        setSearch(true)
-                      }
-                    }}
+                    trace={match ? () => openTrace(match) : undefined}
                     key={entry.post.url}
                     entry={entry}
                     now={asOf}
                     fail={fail}
                     selected={!!focus && i === 0}
-                    pick={() => pick(id)}
+                    pick={focus ? undefined : () => pick(id)}
                   />
-                  {drift && current && (
-                    <div className="hero-note">
-                      <p className="reason">
-                        {topics[id].name} · {current.history[23]} posts this hour, {current.history[22]}{' '}
-                        last hour. Nearby: {topics[related(id)[0]?.id ?? id].name}.
-                      </p>
-                      <Button onClick={() => pick(id)}>Explore →</Button>{' '}
-                      <Button level="tertiary" onClick={() => readBrief(match)}>
-                        {match ? 'Read brief' : 'Daily briefing'} →
-                      </Button>
-                    </div>
-                  )}
                 </div>
               )
             })}
           </section>
-          {mobile && !expanded && cards.length > 1 && (
-            <div className="thumbs">
-              {cards.map((e, i) => (
-                <button
-                  key={i}
-                  aria-label={(e.image ? '' : (i + 1) + ' · ') + 'Show ' + e.post.title}
-                  onClick={() => {
-                    const d = deck.current!
-                    d.scrollLeft = (d.children[i] as HTMLElement).offsetLeft - 18
-                  }}
-                >
-                  {e.image ? <img src={e.image} referrerPolicy="no-referrer" alt="" /> : i + 1}
-                </button>
-              ))}
+          {mobile && cards.length > 1 && (
+            <div className="story-navigation" role="group" aria-label="Browse globe stories"
+              onFocus={() => hold(true)} onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) hold(deckPointer.current)
+              }}>
+              <button aria-label="Previous story" aria-disabled={shownStory === 0}
+                onClick={() => { if (shownStory > 0) moveStory(shownStory - 1) }}>←</button>
+              <span aria-live="polite">{shownStory + 1} of {cards.length}</span>
+              <button aria-label="Next story" aria-disabled={shownStory >= cards.length - 1}
+                onClick={() => { if (shownStory < cards.length - 1) moveStory(shownStory + 1) }}>→</button>
             </div>
           )}
-          <button className="zoom" onClick={() => setZoom(1)} title="Reset zoom">
+          <button className="zoom" onClick={() => fly({...pose,zoom:1})} title="Reset zoom">
             {Math.round(zoom * 100)}%
           </button>
         </>
       )}
-      {(tab === 'Briefing' || tab === 'Compare') && (
+      {tab === 'Briefing' && (
         <Briefing
-          key={tab + (briefKey ?? '')}
-          community={tab === 'Compare'}
-          compare={() => changeTab('Compare')}
+          editionProps={{live, sharedFeature, onFeatureHandled: () => setSharedFeature(null), news:pulse.data.news, focusReport, onStoryCount:setEditionCount,
+          }}
+          onSelect={setBriefKey}
+          compare={() => navigate('Topics', () => { changeTab('Topics'); setLens('Compare') })}
           initial={briefKey}
           data={data}
-          explore={(g) => pick(g.anchor, g)}
+          explore={(g) => navigate('Globe', () => pick(g.anchor, g))}
           trace={openTrace}
         />
       )}
@@ -1412,12 +1587,13 @@ export default function Atlas() {
           data={data}
           frames={m.frames}
           signals={signals}
-          brief={readBrief}
+          news={newsSignals}
+          brief={group => navigate('Briefing', () => readBrief(group))}
           live={live && !offline}
-          explore={(g) => {
+          explore={(g) => navigate('Globe', () => {
             m.pause()
             pick(g.anchor, g)
-          }}
+          })}
           trace={(g) => openTrace(g)}
           rewind={(t) => {
             setLive(false)
@@ -1426,65 +1602,25 @@ export default function Atlas() {
         />
       )}
       {tab === 'Topics' && (
-        <section
-          className="tree"
-          style={{ left: gap, right: gap, top }}
-          onMouseLeave={() => preview(-1)}
-        >
-          <div className="tree-head">
-            <h1>Topics</h1>
-            <span className="prose">
-              Size = posts ({m.hours === 168 ? '7d' : m.hours + 'h'}) · Colour = last 24h vs prior 24h
-            </span>
-            <span>
-              {[4, 3, 2, 1].map((n) => (
-                <b key={n} style={{ background: 'var(--blue-' + n + ')' }} />
-              ))}
-            </span>
-          </div>
-          <div
-            className="tiles"
-            style={{
-              position: 'relative',
-              height: available,
-              overflowY: rows * c > available ? 'auto' : 'visible',
-            }}
-          >
-            {tree(ranged, 0, 0, columns, rows, minTile).map(({ item: t, x, y, w, h }) => (
-              <button
-                key={t.id}
-                style={{
-                  left: x * c,
-                  top: y * c,
-                  width: (w - 1) * c,
-                  height: (h - 1) * c,
-                  background: 'var(--blue-' + Math.max(1, tone(t) - Number(hover === t.id)) + ')',
-                  color: (
-                    dark ? tone(t) - Number(hover === t.id) === 4 : tone(t) - Number(hover === t.id) <= 1
-                  )
-                    ? '#fff'
-                    : '#0C1822',
-                }}
-                onFocus={() => preview(t.id)}
-                onBlur={() => preview(-1)}
-                onMouseLeave={() => preview(-1)}
-                onMouseEnter={() => preview(t.id)}
-                onClick={() => pick(t.id)}
-              >
-                {w * c > 86 && h * c > 60 ? (
-                  <strong style={{ fontSize: w * c < 152 ? 14 : 22 }}>{topics[t.id].name}</strong>
-                ) : <span className="sr-only">{topics[t.id].name}</span>}{' '}
-                <span className={w * c > 44 && h * c > 36 ? undefined : 'sr-only'}>{t.count}</span>
-                <span className="sr-only">{t.count === 1 ? ' post' : ' posts'}{delta(t) > 0 ? ', rising' : ''}</span>
-                {delta(t) > 0 && <i aria-hidden>▲</i>}
-              </button>
-            ))}
-          </div>
-          {!mobile && hover >= 0 && (
-            <div className="preview">{previewCard(pool.find((e) => e.item.id === hover))}</div>
-          )}
-        </section>
+        <TopicExplorer
+          lens={lens} change={setLens} onSampleCount={setSampleCount} data={data} reports={pulse.data.news}
+          hours={reportHours} cell={c} dark={dark} trace={openTrace}
+          explore={id => navigate('Globe', () => pick(id))}
+          geographic={(countryId, category) => navigate('Globe', () => {
+            changeTab('Globe')
+            setEarth(true)
+            setArea(undefined)
+            setSection(category)
+            setHighOnly(false)
+            setLocalOnly(false)
+            setCrossOnly(false)
+            fold(false)
+            hideView(false)
+            setCountry(countryId)
+          })}
+        />
       )}
+      </>}
       {trace && (
         <TraceOrigin
           session={trace}
@@ -1499,9 +1635,12 @@ export default function Atlas() {
           }}
         />
       )}
+      <PinnedTray rows={bookmarks.rows} compact={mobile} open={openPinned} remove={bookmarks.remove}/>
       <Timeline
-        m={m}
-        total={ranged.reduce((a, t) => a + t.count, 0)}
+        m={m} reportHours={reportHours} setReportHours={setReportHours} fixedWindow={fixedWindow}
+        count={awaitingPulse ? {unit: 'post'} : timelineCount}
+        chartLabel={tab === 'Globe' && target ? 'Matching posts · per hour' :
+          tab === 'Globe' && focus ? 'Topic posts · per hour' : 'Archive activity · posts per hour'}
         live={live}
         setLive={setLive}
         expanded={full}
@@ -1512,141 +1651,64 @@ export default function Atlas() {
       />
       {notice && <div role="status" className="tourbox">{notice} <Button onClick={() => notify('')}>Dismiss</Button></div>}
       {settings && (
-        <section role="dialog" aria-modal="true" aria-label={healthOpen ? "Source health" : "Settings"} className="sheet" data-health={healthOpen}>
-          <button onClick={() => setSettings(false)}>
-            Close ×
-          </button>
-          {healthOpen ? <SourceHealth data={pulse.data} error={pulse.error} refresh={pulse.refresh} /> : <>
-          <button onClick={() => setDark(!dark)}>{dark ? 'Light' : 'Dark'} paper</button>
-          <button onClick={() => pause(!paused)}>{paused ? 'Resume' : 'Pause'} motion</button>
-          <button onClick={() => showPaths(!paths)}>Spread particles {paths ? 'on' : 'off'}</button>
-          <button
-            onClick={() => {
-              setSettings(false)
-              filter('')
-              setSearch(true)
+        <section ref={settingsPanel} tabIndex={-1} role="dialog" aria-modal="true"
+          aria-label={healthOpen ? 'Source health' : 'Settings'} className="sheet settings-sheet" data-health={healthOpen}>
+          <div className="settings-heading">
+            {healthOpen ? (fromSettings && <Button level="tertiary" onClick={() => {
+              showHealth(false)
+              requestAnimationFrame(() => settingsPanel.current?.querySelector<HTMLButtonElement>('.open-source-health')?.focus())
+            }}>← Settings</Button>) : <h2>Settings</h2>}
+            <Button className="settings-close" level="tertiary" onClick={() => setSettings(false)}>Close</Button>
+          </div>
+          {healthOpen ? <SourceHealth data={pulse.data} error={pulse.error} refresh={pulse.refresh}/> :
+            <Settings dark={dark} setDark={value => {
+              setDark(value)
+              remember('fesm-paper', value ? 'dark' : 'light')
             }}
-          >
-            Find · ⌘K / Ctrl K
-          </button>
-          <label>
-            Replay speed{' '}
-            <select value={m.speed} onChange={(e) => m.setSpeed(+e.target.value)}>
-              {[0.5, 1, 2, 4].map((n) => (
-                <option value={n} key={n}>
-                  {n}×
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            onClick={() => {
-              setGuide(0)
-              setEarth(false)
-              changeTab('Globe')
-            }}
-          >
-            Replay tour
-          </button>
-          <Disclosure title="Shortcuts">
-            <p>
-              1–6 switch views · [ ] change range · Space plays or pauses · T traces a conversation ·
-              Ctrl/⌘ K searches · Esc closes panels · + and − zoom
-            </p>
-          </Disclosure>
-          <button
-            aria-pressed={feedback}
-            onClick={toggleFeedback}
-          >
-            Tick sound & haptics · {feedback ? 'On' : 'Off'}
-          </button>
-          {discovery.mix && (
-            <Disclosure title="Discovery sample">
-              <p>
-                {discovery.scanned.toLocaleString()} posts · 24h. Communities take turns, rotating feeds
-                until the sample fills. Smaller feeds can run out first. Timeline and Compare counts
-                remain unweighted.
-              </p>
-              {Object.entries(discovery.mix)
-                .sort((a, b) => b[1] - a[1])
-                .map(([name, n]) => (
-                  <p key={name}>
-                    {name} · {n.toLocaleString()} posts
-                  </p>
-                ))}
-            </Disclosure>
-          )}
-          <button onClick={() => showHealth(true)}>Source health</button>
-          {!offline && <div className="info-links">
-            <a href="/about">About FESM →</a>
-            <a href="/methodology">How it works →</a>
-            <a href="/sources">Sources &amp; attribution →</a>
-            <a href="/privacy">Privacy →</a>
-            <a href="/terms">Terms of use →</a>
-            <a href="/contact">Contact &amp; corrections →</a>
-          </div>}
-          <button onClick={pulse.refresh}>Refresh feeds</button>
-          </>}
+              paused={paused} setPaused={pause} particles={paths} setParticles={value => {
+                showPaths(value)
+                remember('fesm-spread-particles', value ? 'on' : 'off')
+              }}
+              feedback={feedback} toggleFeedback={toggleFeedback}
+              openHealth={() => {
+                setFromSettings(true)
+                showHealth(true)
+                requestAnimationFrame(() => settingsPanel.current?.querySelector<HTMLButtonElement>('.settings-close')?.focus())
+              }}
+              replayIntro={() => {
+                changeTab('Globe')
+                setLive(true)
+                m.pause()
+                m.jump(m.end)
+                showIntro(true)
+                requestAnimationFrame(() => introButton.current?.focus({preventScroll:true}))
+              }}/>}
         </section>
       )}
-      {search && (
-        <section role="dialog" aria-modal="true" aria-label="Search" className="search">
-          <button
-            onClick={() => {
-              setPicker(false)
-              setSearch(false)
-            }}
-          >
-            Close ×
-          </button>
-          <input
-            aria-label="Search topics, discoveries and posts"
-            placeholder="Search topics, discoveries and posts"
-            value={query}
-            onChange={(e) => filter(e.target.value)}
-          />
-          <button
-            onClick={() => {
-              setPicker(!picker)
-              filter('')
-            }}
-          >
-            {picker ? 'Search all' : 'Trace origin →'}
-          </button>
-          {picker && (
-            <p>
-              {discovery.groups.length
-                ? 'Pick a conversation'
-                : 'No matches at this time. Try another point on the timeline.'}
-            </p>
-          )}
-          {discovery.groups
-            .filter((g) => matches(g.name))
-            .slice(0, picker && !query ? 6 : undefined)
-            .map((g) => (
-              <button key={g.key} onClick={() => (picker ? openTrace(g) : pick(g.anchor, g))}>
-                Discovery / {g.name} · {g.stories.length}
-              </button>
-            ))}
-          {!picker &&
-            active
-              .filter((t) => matches(topics[t.id].name))
-              .map((t) => (
-                <button key={t.id} onClick={() => pick(t.id)}>
-                  Topic / {topics[t.id].name}
-                </button>
-              ))}
-          {!picker &&
-            pool
-              .filter((e) => matches(e.post.title))
-              .map((e) => (
-                <a key={e.post.url} href={e.post.url} target="_blank" rel="noreferrer">
-                  {e.post.source} / {e.post.title}
-                </a>
-              ))}
-        </section>
-      )}
+      {search && <SearchPalette panelRef={searchPanel} data={data} reports={pulse.data.news ?? []}
+        posts={searchPosts} picker={picker} query={query} onQuery={filter}
+        onToggle={() => { setPicker(!picker); filter('') }}
+        onClose={() => { setPicker(false); setSearch(false) }}
+        onOpen={openSearchResult} onTrace={openTrace} />}
+      {evolution && <EvolutionPanel onResumed={visit.openedEvent} key={evolution.report.url + evolution.at} {...evolution}
+        inferred={eventMatch?.inferred}
+        narrative={relatedConversation && <Narrative
+          posts={relatedConversation.stories.filter(post => post.published <= evolution.at)} asOf={evolution.at}/>}
+        close={() => showEvolution(undefined)}
+        frameFor={point => {
+          if (m.loading || m.error) return
+          const r = eventReports.get(point.url)
+          if (!r) return
+          const frame = m.frames.find(f => f.asOf >= point.observed && f.asOf <= evolution.at)
+          if (frame && frame.asOf - point.observed <= 30 * 60000 &&
+              frame.asOf - r.published <= reportHours * 3600000) return frame.asOf
+        }}
+        rewind={(point,time) => {
+          const r = eventReports.get(point.url)
+          if (r) focusReport(r.code,r.url,time)
+        }}/>}
     </main>
-    </ShareContext.Provider>
+    </EvolutionContext.Provider>
+    </PinsContext.Provider>
   )
 }

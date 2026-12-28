@@ -1,16 +1,17 @@
-import { Share } from './Share.tsx'
+import { categoryLabel } from './search.ts'
+import { EvolutionContext } from './EvolutionPanel.tsx'
 import { CountryBrief } from './CountryBrief.tsx'
 import { countryBrief } from './countryBrief.ts'
 import { Media } from './Card.tsx'
 import { Clock, ageText, useAge } from './pulse.ts'
-import { useMemo, useEffect, useState, useRef } from 'react'
+import { useContext, useMemo, useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { countries } from './geography.ts'
+import { localPerspective, areas, type Area } from './regions.ts'
 import {
   headlineIndex,
   splitHeadlines,
   balancedRail,
   sections,
-  weights,
   publisherName,
   type EventStory,
 } from './news.ts'
@@ -18,12 +19,11 @@ import { Chip, Button, Link, Disclosure } from './UI.tsx'
 
 const countryName = (code?: string) => countries.find((c) => c.code === code)?.name ?? code ?? 'Unknown'
 export function CountryNews({
+  area,changeArea,localSources,chooseCity,
   latest,
   sort,
   inView,
   switchTab,
-  pin,
-  save,
   rightClosed,hideView,
   folded,
   fold,
@@ -31,7 +31,6 @@ export function CountryNews({
   openHeadline,
   hours,
   asOf,
-  hold,
   city,
   allStories,
   stories,
@@ -51,12 +50,14 @@ export function CountryNews({
   filter,
   mobile,
 }: {
+  area?:Area
+  changeArea:(value?:Area)=>void
+  localSources?:number
+  chooseCity:(target?:{name:string;point:[number,number]})=>void
   latest: boolean
   sort: (value: boolean) => void
   inView: boolean
   switchTab: (value: boolean) => void
-  pin: string
-  save: (url: string) => void
   rightClosed:boolean
   hideView:(v:boolean)=>void
   folded: boolean
@@ -73,7 +74,6 @@ export function CountryNews({
   capacity: number
   hours: number
   asOf: number
-  hold: (v: boolean) => void
   city?: string
   allStories: Map<number, EventStory[]>
   stories: Map<number, EventStory[]>
@@ -85,13 +85,21 @@ export function CountryNews({
   filter: (s: string) => void
   mobile: boolean
 }) {
+  const parent = area?.parent || area?.name || ''
   const [limit, more] = useState(30)
   const sharedCountry = new URLSearchParams(location.search)
   const [chosen, jump] = useState(headline)
   const index = useMemo(() => headlineIndex(allStories, latest), [allStories, latest])
   const [expanded, expand] = useState('')
   const selection = country + section
-  const national = stories.get(country)
+  const [preferLocal,prefer] = useState(false)
+  const national = useMemo(()=>{
+    const list = stories.get(country)
+    return list && preferLocal ? localPerspective(list,countries[country].code) : list
+  },[stories,country,preferLocal])
+  const cities = new Map<string,[number,number]>()
+  for (const item of national ?? []) for(const r of item.reports)
+    if (r.cityPoint && r.confidence!=='Limited') cities.set(r.place,r.cityPoint)
   const [scope, setScope] = useState('')
   const header = useRef<HTMLDivElement>(null)
   function selectScope(value: string) {
@@ -119,7 +127,7 @@ export function CountryNews({
         scope={filtered?.length ? scope : ''}
         select={selectScope}
         filters={[
-          section === 'All news' ? '' : section,
+          section === 'All news' ? '' : categoryLabel(section),
           localOnly ? 'local publishers' : '',
           highOnly ? 'high confidence' : '',
           crossOnly ? 'cross-border' : '',
@@ -128,102 +136,90 @@ export function CountryNews({
     ) : null
   const selected = national?.find((s) => s.reports.some((r) => r.url === chosen))
   const rows = city
-    ? national?.filter((s) => s.reports.some((r) => r.cityPoint && r.place === city))
+    ? national?.flatMap(s=>{
+      const lead = s.reports.find(r=>r.cityPoint && r.confidence!=='Limited' && r.place===city)
+      return lead ? [{...s,lead}] : []
+    })
     : selected
       ? [selected, ...national!.filter((s) => s !== selected)]
       : filtered?.length
         ? filtered
         : national
-  const [open, show] = useState('')
+  const openDetails = useContext(EvolutionContext)
+  const openedHeadline = useRef('')
+  useEffect(() => {
+    if (!headline) {
+      openedHeadline.current = ''
+      return
+    }
+    if (openedHeadline.current === headline) return
+    const story = national?.find(item => item.reports.some(report => report.url === headline))
+    const report = story?.reports.find(item => item.url === headline)
+    if (!story || !report) return
+    openedHeadline.current = headline
+    jump(headline)
+    openDetails(report, asOf, {story})
+  }, [headline, national, asOf, openDetails])
 
-  const trigger = useRef<HTMLButtonElement | null>(null)
-  const find = (url: string) =>
-    url ? [...allStories.values()].flat().find((s) => s.lead.url === url) : undefined
-  const pinned = find(pin),
-    reading = find(open)
   const rail = balancedRail(visible, stories, capacity + 6)
-  const choices = rail.map((id) => stories.get(id)![0])
-  if (pinned) choices.unshift(pinned)
-  const { cards, headlines } = splitHeadlines(index, rightClosed?[]:reading ? [reading, ...choices] : choices, capacity)
-  const localTab = mobile && inView && !rows
-  const empty = <p className="view-empty">No matches in view. Rotate the globe or choose World.</p>
-  useEffect(() => {
-    if (!open) return
-    hold(true)
-    return () => hold(false)
-  }, [open, hold])
-  function close() {
-    show('')
-    preview(-1)
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }))
-  }
-  useEffect(() => {
-    if (!reading) return
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.settings,.search,details[open]')) {
-        e.stopPropagation()
-        close()
+  const choices = rail.map(id => stories.get(id)![0])
+  const { cards, headlines, inView: visibleCards } = splitHeadlines(index, rightClosed ? [] : choices, capacity)
+  const deckRef = useRef<HTMLElement>(null)
+  const positions = useRef(new Map<Element,number>())
+  const order = cards.map(item => item.lead.url).join('\n')
+  useLayoutEffect(() => {
+    const next = new Map<Element,number>()
+    for (const card of deckRef.current?.querySelectorAll('button') ?? []) {
+      const previous = positions.current.get(card)
+      next.set(card,card.offsetTop)
+      if (previous !== undefined && previous !== card.offsetTop) {
+        card.animate([{transform:'translateY('+(previous-card.offsetTop)+'px)'},{transform:'translateY(0)'}],
+          {duration:200,easing:'ease-out'})
       }
     }
-    window.addEventListener('keydown', escape, true)
-    return () => window.removeEventListener('keydown', escape, true)
-  }, [reading])
-  useEffect(() => {
-    if (open && !reading) {
-      show('')
-      preview(-1)
-    }
-  }, [open, reading])
-  const deck =
-    !rows && (reading || cards.length > 0) ? (
-      <Clock.Provider value={asOf}>
-        <aside className={'press-deck' + (reading ? ' reading' : '')} aria-label="Stories in view">
-          {reading ? (
-            <>
-              <div className="press-tools">
-                <button autoFocus onClick={close}>
-                  Close
-                </button>
-                <button aria-pressed={pin === open} onClick={() => save(pin === open ? '' : open)}>
-                  {pin === open ? 'Unpin' : 'Pin story'}
-                </button>
-              </div>
-              <strong className="press-place">{countryName(reading.lead.code)}</strong>
+    positions.current = next
+  },[order, mobile, rightClosed, country])
 
-              <Report story={reading} main />
-              <Button onClick={() => choose(countries.findIndex((c) => c.code === reading.lead.code))}>
-                Explore country →
-              </Button>
-            </>
-          ) : (
-            cards.slice(0, capacity).map((story, i) => {
-              const id = countries.findIndex((c) => c.code === story.lead.code)
-              return (
-                <PressCard
-                  key={story.lead.url}
-                  story={story}
-                  featured={i === 0}
-                  pinned={story === pinned}
-                  lit={id === hover}
-                  preview={(value) => preview(value ? id : -1)}
-                  open={(el) => {
-                    trigger.current = el
-                    show(story.lead.url)
-                    preview(id)
-                  }}
-                />
-              )
-            })
-          )}
-        </aside>
-      </Clock.Provider>
-    ) : null
+  // Restore keyboard focus to the counterpart after the panel has moved.
+  const leftToggle = useRef<HTMLButtonElement>(null)
+  const rightToggle = useRef<HTMLButtonElement>(null)
+  const pending = useRef<'left'|'right' | null>(null)
+  function toggle(side:'left'|'right') {
+    pending.current = side
+    preview(-1)
+    if (side === 'left') fold(!folded)
+    else hideView(!rightClosed)
+  }
+  useLayoutEffect(() => {
+    if (!pending.current) return
+    const toggle = pending.current === 'left' ? leftToggle : rightToggle
+    if (document.activeElement === document.body) toggle.current?.focus({preventScroll:true})
+    pending.current = null
+  },[folded,rightClosed])
+  const localTab = mobile && inView && !rows
+  const empty = <p className="view-empty">{asOf ? 'No matches in view. Rotate the globe or choose World.' : 'Waiting for a snapshot.'}</p>
+  const deck = !rows && cards.length > 0 ? (
+    <Clock.Provider value={asOf}>
+      <aside ref={deckRef} className="press-deck" aria-label="Stories in view">
+        {cards.slice(0, capacity).map((story, i) => {
+          const id = countries.findIndex(c => c.code === story.lead.code)
+          return <PressCard key={story.lead.url} story={story} featured={i === 0}
+            lit={id === hover} preview={value => preview(value ? id : -1)}
+            open={opener => openDetails(story.lead, asOf, {
+              opener,
+              story, onCountry: () => choose(id),
+            })} />
+        })}
+      </aside>
+    </Clock.Provider>
+  ) : null
   return (
     <>
       {folded ? (
         <button
           className="restore-global"
-          onClick={() => fold(false)}
+          ref={leftToggle}
+          onClick={() => toggle('left')}
           aria-label="Expand Global Headlines"
         >
           +<span>Global headlines</span>
@@ -249,7 +245,6 @@ export function CountryNews({
                     aria-pressed={!inView}
                     onClick={() => {
                       switchTab(false)
-                      show('')
                       preview(-1)
                     }}
                   >
@@ -260,18 +255,7 @@ export function CountryNews({
                   </Chip>
                 </div>
               ) : (
-                <div className="head-title">
-                  <h2>Global headlines</h2>
-                  <button
-                    aria-label="Collapse Global Headlines"
-                    onClick={() => {
-                      preview(-1)
-                      fold(true)
-                    }}
-                  >
-                    −
-                  </button>
-                </div>
+                <PanelTitle global control={leftToggle} collapse={()=>toggle('left')}/>
               )}
               {!localTab && (
                 <div className="head-tabs">
@@ -283,11 +267,23 @@ export function CountryNews({
                   </Chip>
                 </div>
               )}
-              <details className="head-filters">
+              <details className="head-filters" data-region={!!area}>
                 <summary>
-                  Filters{section !== 'All news' ? ' · ' + section : ''}
+                  Filters{area && ' · ' + area.name}{section !== 'All news' ? ' · ' + section : ''}
                   {localOnly || highOnly || crossOnly ? ' · Active' : ''}
                 </summary>
+                <select
+                  aria-label="Region" value={parent}
+                  onChange={e=>changeArea(areas.find(a=>a.name===e.target.value))}
+                >
+                  <option value="">All regions</option>
+                  {areas.filter(a=>!a.parent).map(a=><option key={a.name}>{a.name}</option>)}
+                </select>
+                {parent && <select aria-label="Subregion" value={area?.name}
+                  onChange={e=>changeArea(areas.find(a=>a.name===e.target.value))}>
+                  <option value={parent}>All subregions</option>
+                  {areas.filter(a=>a.parent===parent).map(a=><option key={a.name}>{a.name}</option>)}
+                </select>}
                 <select
                   aria-label="Filter global and visible news"
                   value={section}
@@ -295,7 +291,7 @@ export function CountryNews({
                 >
                   {sections.map((s) => (
                     <option key={s} value={s}>
-                      {s === 'World' ? 'Conflict & safety' : s}
+                      {categoryLabel(s)}
                     </option>
                   ))}
                 </select>
@@ -334,6 +330,22 @@ export function CountryNews({
               ))}
             </select>
           )}
+          {rows && <div className="country-lens">
+            {!!cities.size && <select aria-label="Explore city" value={city ?? ''} onChange={e=>{
+              const name=e.target.value, point=cities.get(name)
+              jump('')
+              setScope('')
+              chooseCity(point ? {name,point} : undefined)
+            }}>
+              <option value="">All locations · {cities.size} {cities.size===1?'city':'cities'}</option>
+              {[...cities.keys()].sort().map(name=><option key={name}>{name}</option>)}
+            </select>}
+            <Chip aria-pressed={preferLocal} onClick={()=>{jump('');prefer(!preferLocal)}}>Local perspective</Chip>
+            {localSources!==undefined && localSources<2 && <p>Coverage gap · {localSources===0?'No local publishers monitored':'One local publisher monitored'}.</p>}
+            {preferLocal && <p>{rows.some(s=>s.lead.publisherCountry===countries[country].code)
+              ? 'Publishers based here appear first.'
+              : 'No matching local reports. Showing all available coverage.'}</p>}
+          </div>}
           {localTab && (deck ?? empty)}
           {mobile && briefing && <details open={sharedCountry.get('country') === countries[country]?.code && !sharedCountry.has('story')}><summary>Country briefing</summary>{briefing}</details>}
           {rows ? (
@@ -346,30 +358,31 @@ export function CountryNews({
                 )}
                 {!!filtered?.length && (
                   <Button level="tertiary" onClick={() => selectScope('')}>
-                    Clear {scope === 'World' ? 'safety' : scope} filter
+                    Clear {categoryLabel(scope)} filter
                   </Button>
                 )}
                 <p>
-                  {rows.length} {rows.length === 1 ? 'event' : 'events'} ·{' '}
-                  {rows.reduce((n, s) => n + s.reports.length, 0)}{' '}
-                  {rows.length === 1 && rows[0].reports.length === 1 ? 'report' : 'reports'}
+                  {rows.length} {rows.length === 1 ? 'story' : 'stories'}
                 </p>
               </div>
               {!rows.length && <p>No city reports in this window. Try the country overview.</p>}
-              {rows.slice(0, expanded === selection ? undefined : 5).map((story, i) => (
-                <Report
-                  key={story.lead.url}
-                  story={
-                    story === selected
-                      ? { ...story, lead: story.reports.find((r) => r.url === chosen) ?? story.lead }
-                      : story
-                  }
-                  main={i === 0}
-                />
-              ))}
+              <ul className="country-headlines" aria-label="Headlines">
+                {rows.slice(0, expanded === selection ? undefined : 5).map(story => {
+                  const lead = story === selected
+                    ? story.reports.find(report => report.url === chosen) ?? story.lead : story.lead
+                  return <li key={story.lead.url}>
+                    <button className="country-story" aria-haspopup="dialog"
+                      onClick={event => openDetails(lead, asOf, {story, opener:event.currentTarget})}>
+                      <strong>{lead.title}</strong>
+                      <small>{publisherName(lead.source)} · {ageText(lead.published, asOf)}
+                        {' · '}{story.publishers} {story.publishers === 1 ? 'publisher' : 'publishers'}</small>
+                    </button>
+                  </li>
+                })}
+              </ul>
               {rows.length > 5 && (
                 <Button level="tertiary" onClick={() => expand(expanded === selection ? '' : selection)}>
-                  {expanded === selection ? 'Show top five' : 'Show all ' + rows.length + ' events'}
+                  {expanded === selection ? 'Show top five' : 'Show all ' + rows.length + ' stories'}
                 </Button>
               )}
             </>
@@ -377,12 +390,15 @@ export function CountryNews({
             <>
               {!headlines.length && (
                 <p>
-                  {allStories.size
-                    ? 'All matches are on the visible story cards.'
-                    : 'No matching stories. Clear filters or try 7D.'}
+                  {!asOf ? 'No snapshot to show. Check the timeline or return to live.'
+                    : !allStories.size ? 'No matching stories. Clear filters or try 7D.'
+                    : mobile ? <Button level="tertiary" onClick={() => switchTab(true)}>
+                      {cards.length === 1 ? 'See matching story' : 'See matches'} · In view →
+                    </Button>
+                    : 'All matches are on the visible story cards.'}
                 </p>
               )}
-              {headlines.slice(0, limit).map(({ id, report }, i) => (
+              {headlines.slice(0, limit).map(({ id, report, event }, i) => (
                 <button
                   key={report.url}
                   title={report.source + ' · ' + report.category}
@@ -394,6 +410,7 @@ export function CountryNews({
                   onClick={() => openHeadline(id, report.url)}
                 >
                   <small>
+                    {visibleCards.has(event) && <span className="visible-card-label">In view · </span>}
                     {String(i + 1).padStart(2, '0')} · {countries[id].name} ·{' '}
                     {ageText(report.published, asOf)}
                   </small>
@@ -407,8 +424,8 @@ export function CountryNews({
               )}
               <Disclosure title="How stories rank">
                 <p>
-                  Top ranks worldwide events by significance. Latest uses the newest report per event.
-                  Events on the visible cards are excluded here.
+                  Top ranks events by significance. Latest uses the newest report per event.
+                  “In view” marks events also shown on the cards. Rotating the globe keeps this ranking in place.
                 </p>
                 <p>
                   Cross-border links compare event locations within 48 hours using shared headline
@@ -447,13 +464,19 @@ export function CountryNews({
       {!mobile && briefing && <aside className="geo-index country-dossier">{briefing}</aside>}
       {!mobile && !rows && (
         <>
-          {rightClosed?<button className="restore-global restore-view" aria-label="Expand In View" onClick={()=>hideView(false)}>+<span>In view</span></button>:<>
-          <div className="in-view-title">In view<button aria-label="Collapse In View" onClick={()=>{show('');preview(-1);hideView(true)}}>−</button></div>
+          {rightClosed?<button className="restore-global restore-view" aria-label="Expand In View" ref={rightToggle} onClick={()=>toggle('right')}>+<span>In view</span></button>:<>
+          <div className="in-view-title"><PanelTitle control={rightToggle} collapse={()=>toggle('right')}/></div>
           {deck ?? empty}</>}
         </>
       )}
     </>
   )
+}
+function PanelTitle({global=false,control,collapse}:{global?:boolean;control:React.Ref<HTMLButtonElement>;collapse:()=>void}) {
+  return <div className="head-title">
+    <h2>{global ? 'Global headlines' : 'In view'}</h2>
+    <button ref={control} aria-label={global ? 'Collapse Global Headlines' : 'Collapse In View'} onClick={collapse}>−</button>
+  </div>
 }
 function Picture({ story }: { story: EventStory }) {
   const [failed, fail] = useState<string[]>([])
@@ -463,14 +486,12 @@ function Picture({ story }: { story: EventStory }) {
 function PressCard({
   story,
   featured,
-  pinned,
   lit,
   preview,
   open,
 }: {
   story: EventStory
   featured: boolean
-  pinned: boolean
   lit: boolean
   preview: (v: boolean) => void
   open: (el: HTMLButtonElement) => void
@@ -490,9 +511,8 @@ function PressCard({
       <Picture story={story} />
       <span className="press-copy">
         <small>
-          {pinned ? 'Pinned · ' : ''}
           {countryName(lead.code)} ·{' '}
-          {story.shared ? 'Cross-border' : lead.category === 'World' ? 'Safety' : lead.category} ·{' '}
+          {story.shared ? 'Cross-border' : categoryLabel(lead.category)} ·{' '}
           {age(lead.published)}
         </small>
         <strong>{lead.title}</strong>
@@ -502,144 +522,5 @@ function PressCard({
         </small>
       </span>
     </button>
-  )
-}
-function Report({ story, main }: { story: EventStory; main: boolean }) {
-  const { lead, reports, publishers } = story
-  const anchor =
-    reports.find((p) => p.confidence === 'High') ??
-    reports.find((p) => p.confidence === 'Medium') ??
-    lead
-  const impacts = new Map(
-    reports.flatMap((p) => (p.affected ?? []).map((a) => [a.code, { ...a, report: p }] as const)),
-  )
-  const outlets = new Map(reports.map((p) => [publisherName(p.source), countryName(p.publisherCountry)]))
-  return (
-    <article className={main ? 'headline' : ''}>
-      {main && <Picture story={story} />}
-      <small>
-        {lead.category === 'World' ? 'Conflict & safety' : lead.category} ·{' '}
-        {new Date(lead.published).toLocaleString(undefined, {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}
-      </small>
-      <h3>{lead.title}</h3>
-      <Link href={lead.url}>
-        {lead.source}
-        {lead.local ? ' · Local' : ''} ↗
-      </Link>
-      <Share title={lead.title} story={lead.url} country={lead.code} />
-      {story.shared && (
-        <Disclosure title={'Cross-border · ' + story.shared.codes.length + ' countries'}>
-          <p>
-            <strong>{story.shared.codes.map(countryName).join(' · ')}</strong>
-          </p>
-          <p>
-            {story.shared.reports.length} reports · {story.shared.publishers}{' '}
-            {story.shared.publishers === 1 ? 'publisher' : 'publishers'}
-          </p>
-          <p>Possible shared event · {story.shared.reasons.join(' · ')}</p>
-          <p>Publication order across event locations</p>
-          {story.shared.reports.map((r) => (
-            <p key={r.url}>
-              <strong>{countryName(r.code)}</strong> ·{' '}
-              {new Date(r.published).toLocaleString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-              <br />
-              <Link href={r.url}>
-                {r.source} · {r.title} ↗
-              </Link>
-            </p>
-          ))}
-        </Disclosure>
-      )}
-      <Disclosure
-        title={'Location · ' + (anchor.confidence ? anchor.confidence + ' confidence' : 'Evidence')}
-      >
-        <p>
-          <strong>Event</strong> · {countryName(anchor.code)}
-          {anchor.place !== countryName(anchor.code) ? ' · ' + anchor.place : ''}
-        </p>
-        <p>
-          {anchor.reason ?? anchor.basis} · {anchor.basis.includes('GeoNames') ? 'GeoNames · ' : ''}
-          <Link href={anchor.url}>{anchor.source} ↗</Link>
-        </p>
-        {anchor.context && <p>{anchor.context}</p>}
-        <p>
-          <strong>Publisher bases</strong>
-        </p>
-        {[...outlets].map(([name, base]) => (
-          <p key={name}>
-            {name} · {base}
-          </p>
-        ))}
-        {[...impacts.values()].map((a) => (
-          <p key={a.code}>
-            <strong>Also affected · {countryName(a.code)}</strong>
-            <br />
-            {a.evidence} <Link href={a.report.url}>{a.report.source} ↗</Link>
-          </p>
-        ))}
-      </Disclosure>
-      <Disclosure title={'Significance · ' + story.score + '/100'}>
-        <dl className="rank-detail">
-          {(Object.keys(weights) as (keyof typeof weights)[]).map((key) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>
-                <meter min={0} max={weights[key]} value={story.factors[key]} aria-label={key} />
-                {story.factors[key]}/{weights[key]}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {story.decay > 0 && <p>−{story.decay} points for age beyond 24 hours.</p>}
-        <p>
-          {publishers} {publishers === 1 ? 'publisher' : 'publishers'} · {story.markets} known publisher{' '}
-          {story.markets === 1 ? 'country' : 'countries'}.
-        </p>
-        <p>
-          New publishers in the last{' '}
-          {story.spanHours === 0.5 ? '30 minutes' : story.spanHours + ' hours'} compared with the
-          previous interval · {story.recent} vs {story.prior}.
-        </p>
-        <p>
-          Impact uses headline cues and WHO bulletins. Identical headlines earn no extra coverage or
-          momentum.
-        </p>
-      </Disclosure>
-      {reports.length > 1 && (
-        <Disclosure
-          title={
-            reports.length +
-            ' reports · ' +
-            publishers +
-            (publishers === 1 ? ' publisher' : ' publishers')
-          }
-        >
-          {reports.length > 1 && <p>Coverage in publication order · Selected window</p>}
-          {reports.length > 1 &&
-            reports.map((p) => (
-              <Link key={p.url} href={p.url}>
-                {new Date(p.published).toLocaleString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}{' '}
-                · {publisherName(p.source)}
-                {p.local ? ' · Local' : ''} · {p.title} ↗
-              </Link>
-            ))}
-        </Disclosure>
-      )}
-    </article>
   )
 }

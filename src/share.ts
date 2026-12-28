@@ -1,4 +1,4 @@
-import type { RangeHours } from './history.ts'
+type WindowHours = 1 | 6 | 24 | 168
 import { sections } from './news.ts'
 
 // A stable, non-secret identifier based on the publisher URL or conversation key.
@@ -22,9 +22,10 @@ export function sharedView(params: URLSearchParams) {
   if (country ? !/^[A-Z]{2}$/.test(country) || (story && !id.test(story)) || brief || trace
     : story || !id.test(brief || trace) || (brief && trace)) return
   const hours = Number(params.get('hours'))
+  const depth = Number(params.get('depth'))
   const at = Number(params.get('at'))
   const section = params.get('section') ?? ''
-  return { country, story, brief, trace, hours: ([1,6,24,168].includes(hours) ? hours : 24) as RangeHours,
+  return { country, story, brief, trace, depth: [1,6,24,168].includes(depth) ? depth as WindowHours : undefined, hours: ([1,6,24,168].includes(hours) ? hours : 24) as WindowHours,
     at: Number.isSafeInteger(at) && at > 0 ? at : 0,
     section: sections.includes(section) ? section : 'All news',
     local: params.has('local'), high: params.has('high'), cross: params.has('cross') }

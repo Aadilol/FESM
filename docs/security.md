@@ -13,4 +13,4 @@ Only Caddy should publish ports. Compose configures Caddy to overwrite X-FESM-Cl
 
 Collection fetches public feeds and metadata. Location lookup may send public account handles to DEV or GitHub. Semantic inference runs on the host after model download. Opening a publisher link visits the original site.
 
-Keep the runtime database, model cache, secrets and backup archives outside Git. Browser preferences are stored locally. Review the [public notices](public-information.md) for the hosting setup you actually operate.
+Keep the runtime database, model cache, secrets and backup archives outside Git. Browser preferences and pins are stored locally. Review the [public notices](public-information.md) for the hosting setup you actually operate.

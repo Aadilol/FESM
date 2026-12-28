@@ -1,8 +1,9 @@
+import { preference, remember } from './preferences.ts'
 import { useEffect, useRef, useState } from 'react'
 
 const key = 'fesm-feedback'
 export function useFeedback() {
-  const [enabled, setEnabled] = useState(() => localStorage.getItem(key) !== 'off')
+  const [enabled, setEnabled] = useState(() => preference(key) !== 'off')
   const audio = useRef<AudioContext | null>(null)
   const last = useRef(-Infinity)
   function unlock() {
@@ -38,7 +39,7 @@ export function useFeedback() {
   }
   function toggleFeedback() {
     if (!enabled) unlock()
-    localStorage.setItem(key, enabled ? 'off' : 'on')
+    remember(key, enabled ? 'off' : 'on')
     setEnabled(!enabled)
   }
   return { feedback: enabled, toggleFeedback, snapSound }

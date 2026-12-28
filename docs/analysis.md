@@ -14,7 +14,7 @@ These are sampled publication trends. A new label does not establish when a topi
 
 ## Conversation Intelligence
 
-Open **Briefing** from the main navigation, or **Read brief** in Emerging or a conversation dossier. Up to five conversations are ranked by feed and publisher breadth, activity, repeated phrases and topic variety. The daily window follows the timeline cursor. The two most recent six-hour windows compare distinct matched headlines in the displayed discovery sample. An excerpt comes directly from a publisher’s feed when available. Older snapshots may have headlines only. A new phrase must contain fresh vocabulary and appear across multiple publishers. These observations describe coverage and cannot establish causality or public opinion.
+Open **Briefing → Internet conversations** or select **Explore conversations** on the semantic globe. Up to ten conversations are ranked by feed and publisher breadth, activity, repeated phrases and topic variety. The daily window follows the timeline cursor. The two most recent six-hour windows compare distinct matched headlines in the displayed discovery sample. An excerpt comes directly from a publisher’s feed when available. Older snapshots may have headlines only. A new phrase must contain fresh vocabulary and appear across multiple publishers. These observations describe coverage and cannot establish causality or public opinion.
 
 ## Narrative Intelligence
 
@@ -24,18 +24,18 @@ Local English-language rules check actor, predicate and object for matching or o
 
 ## Community Intelligence
 
-Open **Compare**. Pick any two groups to compare the share of their sampled posts in each topic. Groups describe publishing venues. They are not demographic labels. Counts use the previous 24 hours and deduplicate links and titles within each group. A post can count in both groups. Groups with fewer than ten items are marked sparse. Rows are ordered by absolute percentage-point difference, with unclassified posts last. The comparison splits additional public affairs, conflict, health and sport headlines out of Around the web. Select a topic for up to three recent examples per side. Shared conversations use the smaller semantic discovery sample. Trace Origin can include earlier evidence. Older frames use saved headline samples.
+Open **Topics → Compare**. Pick any two groups to compare the share of their sampled posts in each topic. Groups describe publishing venues. They are not demographic labels. Counts use the previous 24 hours and deduplicate links and titles within each group. A post can count in both groups. Compare shows counts when either group has fewer than ten posts and marks samples of 10–29 as limited. Rows rank by total counts in counts-only mode and by absolute percentage-point difference when percentages are available. Unclassified posts appear last. The comparison splits additional public affairs, conflict, health and sport headlines out of Around the web. Select a topic for up to three recent examples per side. Shared conversations use the smaller semantic discovery sample. Trace Origin can include earlier evidence. Older frames use saved headline samples.
 
 Bluesky samples Discover and Mastodon samples trending public posts on mastodon.social. Both filter for English and skip labeled or sensitive posts where flagged. YouTube samples BBC News and Veritasium. Feed timestamps can represent publication, submission or upload. Source selection, volume and publication cadence affect all comparisons.
 
-## Emerging topics
+## Emerging signals
 
-**Emerging** ranks unusual increases in the sampled conversations. Orange squares on labeled continents mark regions with emerging conversations. Use **Multiple feeds only** to restrict results to multiple sources. The scan follows the time machine and can open the matching conversation on the globe or in Trace Origin.
+Emerging shows two levels, **Strong signals** and **Gaining traction**, for news and online conversations. The two detectors use separate windows. The **Multiple feeds only** filter narrows the list.
 
-The detector compares the last two hours at discovery time to eleven preceding two-hour intervals. The earlier counts include unique discovery inputs outside each displayed group whose cosine similarity to its normalized MiniLM centroid is at least 0.61. Older snapshots without these counts use their saved group only. The baseline is the higher of the average over populated intervals and the prior share of sampled volume multiplied by recent sampled volume. The volume estimate uses the globe's rolling hourly counts. These can differ from the model's capped sample and scan timestamp.
+News compares first reports from distinct publishers in the last three hours with the preceding three. A signal needs at least two new publishers, more than in the earlier window and at least 1.5 times the previous count. Strong signals need at least three new publishers and at least two more than in the previous window.
 
-- **Early** requires at least two distinct recent publishers, more posts than in the preceding two hours and at least twice the baseline when available.
-- **Strong signal** additionally requires at least three recent posts from at least two publishers and two feeds, and three populated earlier intervals.
-- Stronger signals rank first. Within each tier, excess posts, acceleration, publisher diversity and feed breadth influence order. Counts are descriptive and cannot verify independent authorship or predict future popularity.
+Conversations compare the latest two hours against earlier two-hour intervals. A signal needs at least two posts from two publishers, more posts than in the preceding interval, and twice the baseline when available. Strong signals also need at least three publishers, two feeds, three populated earlier intervals and at least two more posts than in the preceding interval.
 
-**First in range** rewinds to the first qualifying saved or reconstructed frame within the loaded range. A missing interval, a change in group membership or a missed sample can affect this time. It may differ from the first publication shown in Trace Origin.
+The conversation baseline is the higher of the average over populated intervals and the prior share of sampled volume scaled to the latest volume. Background matches come from nearby discovery inputs, with older frames falling back to saved group counts. See [`emerging.ts`](../src/emerging.ts) for the thresholds and deduplication rules.
+
+**First in range** describes the first qualifying saved or reconstructed frame in the loaded range. Trace Origin describes the earliest observed evidence. Neither measure establishes first publication across the entire internet.

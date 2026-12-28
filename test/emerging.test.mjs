@@ -92,3 +92,27 @@ test('near duplicates on one account do not promote an early signal', () => {
   assert.equal(detect(g, snapshot(g)).recent, 2)
   assert.equal(detect(g, snapshot(g)).strong, false)
 })
+
+test('news signals use independent publisher growth and exclude reports seen after replay time', async () => {
+  const { emergingNews } = await import('../src/emerging.ts')
+  const base = { code:'JP', place:'Japan', basis:'Headline', category:'Climate', seen:now, published:now - hour }
+  const reports = [
+    { ...base, source:'BBC Asia', url:'https://example.net/one', title:'Flood damages homes in Japan after river overflow' },
+    { ...base, source:'Japan Times', url:'https://example.net/two', title:'Flood damages homes in Japan as evacuations begin' },
+    { ...base, source:'France 24', url:'https://example.net/three', title:'Flood damages homes in Japan following heavy rains' },
+  ]
+  const [strong] = emergingNews(reports, now)
+  assert.equal(strong.strong, true)
+  assert.equal(strong.recent, 3)
+  const [early] = emergingNews(reports.map((r, i) => i === 2 ? {...r, seen:now+1} : r), now)
+  assert.equal(early.strong, false)
+  assert.equal(early.recent, 2)
+  assert.deepEqual(emergingNews(reports.map(r => ({...r, title:reports[0].title})), now), [])
+})
+
+test('Emerging uses readable recent headlines in place of generic conversation names', async () => {
+  const { representativeTitle } = await import('../src/emerging.ts')
+  const story = { ...a, title:'New export controls apply to AI chips' }
+  const caption = { ...b, source:'Bluesky', title:'Good morning #news' }
+  assert.equal(representativeTitle({name:'Export List'}, [caption, story]), story.title)
+})

@@ -46,13 +46,9 @@ This layer samples 99 regional and specialist feeds, including WHO Disease Outbr
 
 **Local publishers only** limits results to publishers serving the event country. The publisher’s home market never supplies a missing event location. The 71 additional English-language feeds are listed in `server/editions.ts` and refreshed every 30 minutes. They use the publishers' own English coverage, with a text check for mixed-language feeds. A match indicates where the outlet is based or focused, not whether a journalist was physically present.
 
-The server keeps a rolling seven-day cache. Replay excludes reports collected after the cursor. Run `npm run news` to check due feeds independently of the main collector. The timeline histogram describes overall post activity.
+The server keeps a rolling seven-day cache. Replay excludes reports collected after the cursor. Run `npm run news` to check due feeds independently of the main collector. Geographic timeline counts use regional reports.
 
 The bundled city lookup adapts [GeoNames cities15000](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It keeps city and ASCII names with a single country match in the dataset and separately includes capital coordinates for 22 small island countries missing from the land polygons. Run `node scripts/geonames.mjs --update` to refresh it with Node and tar.
-
-## Geographic origin estimates
-
-The collector reads explicit Mastodon account fields, DEV profile locations, GitHub profiles linked by the DEV author, and GitHub repository owner locations. It uses the DEV byline when an organization publishes an article. Publisher estimates use known feeds and a curated domain list. No IP, profile bio, headline, posting hour, language or platform headquarters is used to guess a country. Only country codes and evidence types are cached against public account or post identifiers. Raw profile location strings are discarded. Lookup results expire after seven days, misses after a day. Saved replay snapshots preserve estimates available at capture time.
 
 ## Collection commands
 

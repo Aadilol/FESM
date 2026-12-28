@@ -69,3 +69,18 @@ test('sensitive and non-public statuses and labeled posts stay out', () => {
     ),
   )
 })
+
+test('comparison uses count order and skips percentage highlights when either sample is sparse', () => {
+  const sample = (name, counts) => ({name, counts, examples: [], sources: {}})
+  const snapshot = {...data, coverage:[sample('Developers', [18, 2]), sample('News', [0, 1])]}
+  const counts = compare(snapshot, 'Developers', 'News')
+  assert.equal(counts.sample, 'counts')
+  assert.equal(counts.highlight, undefined)
+  assert.deepEqual(counts.rows[0].counts, [18, 0])
+  const limited = compare({...snapshot, coverage:[sample('Developers', [29]), sample('News', [0, 10])]}, 'Developers', 'News')
+  assert.equal(limited.sample, 'limited')
+  assert.equal(limited.highlight, undefined)
+  const full = compare({...snapshot, coverage:[sample('Developers', [30]), sample('News', [0, 30])]}, 'Developers', 'News')
+  assert.equal(full.sample, 'full')
+  assert.ok(full.highlight)
+})

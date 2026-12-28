@@ -1,3 +1,4 @@
+import { supervise } from './supervise.ts'
 import { observe } from './observe.ts'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -15,13 +16,13 @@ observe(server)
 try {
   server.listen(address)
   await once(server, 'listening')
-  if (localStage && process.env.FESM_LOCAL_COLLECT === '1') await import('./worker.ts')
 } catch (error) {
-  if (server.listening) server.close()
   await store.close()
   throw error
 }
 console.log('FESM listening', runtime.environment, address.host, address.port)
+
+const stopCollector = localStage ? supervise() : undefined
 if (localStage && process.platform === 'win32' && process.env.FESM_LOCAL_OPEN_BROWSER === '1') {
   const browser = spawn('powershell.exe', ['-NoProfile', '-Command', "Start-Process 'http://127.0.0.1:8081/'"], {
     stdio: 'ignore',
@@ -32,14 +33,13 @@ if (localStage && process.platform === 'win32' && process.env.FESM_LOCAL_OPEN_BR
     if (code !== 0) console.warn('Open http://127.0.0.1:8081/ in your browser.')
   })
 }
-
 let stopping = false
 async function stop() {
   if (stopping) return
   stopping = true
   console.log('FESM draining requests')
   setTimeout(() => process.exit(1), 180000).unref()
-  await new Promise<void>(resolve => server.close(() => resolve()))
+  await Promise.all([stopCollector?.(), new Promise<void>(resolve => server.close(() => resolve()))])
   await store.close()
   console.log('FESM stopped')
 }

@@ -4,7 +4,7 @@ import type { Conversation, Snapshot, Story } from './topics.ts'
 function canonical(url: string) {
   return url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
 }
-export function publisher(post: Story) {
+export function publisher(post: Pick<Story, 'url'>) {
   const url = new URL(post.url)
   const domain = url.hostname.replace(/^www\./, '')
   return ['dev.to', 'github.com', 'medium.com'].includes(domain)

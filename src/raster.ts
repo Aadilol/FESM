@@ -1,9 +1,12 @@
-import { countryAt } from './geography.ts'
+import { globeCoverage, countryAt, landAt, flatRow, unfoldingRow } from './geography.ts'
 import { project, sphere, randomSource } from './geometry.ts'
 import map from './map.json' with { type: 'json' }
 import type { Cluster } from './topics.ts'
 import { squares } from './squares.ts'
 export const locations = map.coords.map(([a, b]) => sphere(a, b))
+// Orient the coastline in each topic's own tangent plane, independent of the camera.
+const tangents = map.coords.map(([lon]) => sphere(lon+Math.PI/2,0))
+const meridians = map.coords.map(([lon,lat]) => sphere(lon,lat+Math.PI/2))
 export function layout(w: number, h: number, zoom: number, focus: boolean) {
   const mobile = w <= 800 || (w <= 1024 && h <= 500),
     c = mobile ? 6 : 8,
@@ -15,7 +18,7 @@ export function layout(w: number, h: number, zoom: number, focus: boolean) {
       zoom *
       (focus ? 1.12 : 1),
   )
-  return { w, h, mobile, c, cx, cy, radius, snap }
+  return { w, h, mobile, c, cx, cy, radius, snap, flat:false, zoom }
 }
 export type Layout = ReturnType<typeof layout>
 export function paint(
@@ -32,7 +35,7 @@ export function paint(
   topicsView: boolean,
   expanded: boolean,
   paths: boolean,
-  wipe: number,
+  projection: number,
   regions?: Map<number, number[][]>,
   earth?: ReadonlyMap<number, readonly unknown[]>,
 ) {
@@ -54,26 +57,34 @@ export function paint(
   for (let y = 0; y < h; y += c) rect(0, y, w, 1, grid, y % (c * 8) ? 0.44 : 1)
   regions?.clear()
   const points = project(yaw, pitch, locations)
-  const active = clusters.map(
-    (t) => Math.log1p(t.score) / Math.log1p(Math.max(...clusters.map((g) => g.score), 1)),
-  )
+  const east = project(yaw,pitch,tangents)
+  const north = project(yaw,pitch,meridians)
+  const peak = Math.log1p(Math.max(...clusters.map(t => t.score), 1))
+  const active = clusters.map(t => Math.log1p(t.score) / peak)
   const hits = new Map<number, number>()
   const key = (x: number, y: number) => y * 10000 + x
   if (!topicsView) {
     const half = r / c
+    const unfolding = earth && projection > 0 && projection < 1
+    const coverage = earth && !l.flat && !unfolding && half <= 76
+      ? globeCoverage(half, pitch, yaw) : undefined
     const cells = clusters.map(() => [] as { x: number; y: number; d: number }[])
     const borders = new Map<number, number>()
-    for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++)
+    for (let j = Math.max(-half, -cy / c); j < Math.min(half, (h - cy) / c); j++) {
+      const yCell = (j+0.5)/half
+      const morph = unfolding ? unfoldingRow(yCell, pitch, projection) : undefined
+      const row = l.flat && !unfolding ? flatRow(yCell,pitch) : undefined
+      if (unfolding ? !morph : l.flat && !row) continue
       for (let i = Math.max(-half, -cx / c); i < Math.min(half, (w - cx) / c); i++) {
         const u = (i + 0.5) / half,
           v = (j + 0.5) / half,
           z2 = 1 - u * u - v * v
-        if (z2 < 0) continue
-        const z = Math.sqrt(z2),
+        if (morph ? Math.abs(u)>morph.width : row ? Math.abs(u)>row.width : z2 < 0) continue
+        const z = l.flat || morph ? 1 : Math.sqrt(z2),
           x = cx + i * c,
           y = cy + j * c
         if (earth) {
-          const id = countryAt(u, v, z, yaw, pitch)
+          const id = coverage ? coverage(i,j) : morph ? morph.sample(u,yaw) : row ? landAt(u*Math.PI/row.width-yaw,row.lat) : countryAt(u, v, z, yaw, pitch)
           borders.set(key(x, y), id)
           if (!id) {
             rect(x, y, c, c, blue[0], 0.34)
@@ -82,8 +93,8 @@ export function paint(
           const count = earth.get(id)?.length ?? 0
           const level = count > 1 ? 3 : count ? 2 : 1
           rect(x, y, c, c, blue[level])
-          rect(x, y, c, 1, paper, 0.23)
-          rect(x, y, 1, c, paper, 0.23)
+          rect(x, y, c, 1, paper, .23)
+          rect(x, y, 1, c, paper, .23)
           if (count) {
             hits.set(key(x, y), id)
             if (regions && !regions.has(id)) regions.set(id, [])
@@ -101,14 +112,14 @@ export function paint(
             id = n
           }
         }
-        const p = points[id]
-        const a = u * p.z - z * p.x,
-          b = v - p.y
+        const e = east[id], n = north[id]
+        const a = u*e.x + v*e.y + z*e.z,
+          b = -(u*n.x + v*n.y + z*n.z)
         const coast =
           0.09 * Math.sin(19 * a + id + Math.cos(22 * b)) +
           0.055 * Math.cos(27 * b + 10 * a) +
           0.03 * Math.cos(48 * a - 41 * b)
-        const d = Math.sqrt(2 - 2 * best) - coast
+        const d = Math.sqrt(Math.max(0, 2 - 2 * best)) - coast
         const limit = 0.205 + active[id] * 0.255
         const ocean = el.dataset.dark === 'true' ? 0.21 : 0.85
         rect(x, y, c, c, blue[0], ocean)
@@ -120,15 +131,18 @@ export function paint(
         if (selected >= 0 && selected !== id) continue
         cells[id].push({ x, y, d: d / limit })
       }
+    }
     for (const [id, list] of cells.entries()) {
       const t = clusters[id],
         history = t.history
       const ages = history
         .flatMap((n, i) => Array(Math.min(n, list.length)).fill(23 - i) as number[])
         .reverse()
-      list.sort((a, b) => a.d - b.d)
-      list.forEach(({ x, y, d }, i) => {
-        const age = ages[i]
+      // Use surface area, not a rank among currently visible cells. The age
+      // bands then stay attached to the topic as it rounds the limb.
+      const radius = half * (.205 + active[id]*.255)
+      list.forEach(({ x, y, d }) => {
+        const age = ages[Math.floor(Math.PI * (Math.max(0,d)*radius)**2)]
         const intensity = active[id] * 1.75 + 2.25 - d * 2.25
         let level = Math.max(0, Math.min(3, Math.floor(intensity)))
         if (age != null) level = age < 1 ? 3 : age < 6 ? 2 : age < 12 ? 1 : 0
@@ -149,10 +163,11 @@ export function paint(
           y = Math.floor(k / 10000)
         const left = borders.get(k - c),
           above = borders.get(k - c * 10000)
-        if (left !== undefined && left !== id) rect(x, y, 1, c, ink, left && id ? 0.54 : 0.32)
-        if (above !== undefined && above !== id) rect(x, y, c, 1, ink, above && id ? 0.54 : 0.32)
+        const strength = l.zoom >= 4 ? 0.58 : l.zoom >= 1.6 ? 0.36 : 0.12
+        if (left !== undefined && left !== id) rect(x, y, 1, c, ink, left && id ? strength : 0.32)
+        if (above !== undefined && above !== id) rect(x, y, c, 1, ink, above && id ? strength : 0.32)
       }
-    for (let j = -half; j < half; j++) {
+    if (!l.flat && !unfolding) for (let j = -half; j < half; j++) {
       const span = Math.round(Math.sqrt(half * half - (j + 0.5) ** 2)) * c
       for (const sign of [-1, 1]) {
         rect(cx + sign * span, cy + j * c, 1, c, ink, 0.7)
@@ -193,8 +208,11 @@ export function paint(
   rect(0, bar.top, w, 1, grid)
   for (let i = 0; i < cols; i++) {
     const v = bars[Math.round((i * (bars.length - 1)) / Math.max(1, cols - 1))] ?? 0
-    if (v < 0) continue
-    const height = Math.ceil(Math.sqrt(v / max) * (mobile ? 5 : 5))
+    if (v < 0) {
+      rect(snap(chart.left) + i * c, bottom + (i % 2 ? 2 : 0), c - 1, 2, color('ink-2'))
+      continue
+    }
+    const height = v === 0 ? 0 : Math.ceil(Math.sqrt(v / max) * 5)
     for (let j = 0; j < height; j++)
       rect(
         snap(chart.left) + i * c,
@@ -204,10 +222,6 @@ export function paint(
         i / cols > progress ? blue[1] : blue[3],
       )
   }
-  if (wipe > 0)
-    for (let y = 0; y < h; y += c)
-      for (let x = 0; x < w; x += c)
-        if (Math.abs((x / w + y / h) / 2 - wipe) < 0.18) rect(x, y, c, c, paper)
   flush()
   return (x: number, y: number) => hits.get(key(Math.floor(x / c) * c, Math.floor(y / c) * c))
 }

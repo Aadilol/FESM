@@ -51,7 +51,7 @@ export function endpoint(name: Platform, now: number) {
     Bluesky:
       'https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at%3A%2F%2Fdid%3Aplc%3Az72i7hdynmk6r22z27h6tvur%2Fapp.bsky.feed.generator%2Fwhats-hot&limit=100',
     'YouTube Science': 'https://www.youtube.com/feeds/videos.xml?channel_id=UCHnyfMqiRRG1u-2MsSQLbXA',
-    MarketWatch: 'https://feeds.marketwatch.com/marketwatch/topstories/',
+    MarketWatch: 'https://feeds.content.dowjones.io/public/rss/mw_topstories',
     Dezeen: 'https://www.dezeen.com/feed/',
     Lobsters: 'https://lobste.rs/rss',
     Variety: 'https://variety.com/feed/',

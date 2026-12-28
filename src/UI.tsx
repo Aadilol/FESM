@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
-export const views = ['Globe', 'Briefing', 'Topics', 'Discover', 'Emerging', 'Compare']
+export const views = ['Globe', 'Briefing', 'Topics', 'Emerging']
 export function Button({
   level = 'secondary',
   className = '',
@@ -47,22 +47,23 @@ export function Tooltip({ children }: { children: ReactNode }) {
   )
 }
 const guides: Record<string, string[]> = {
+  Conversations: [
+    'A conversation is a group of posts about the same topic or event. FESM groups at least two distinct posts from the past 24 hours, even when their authors aren’t replying to each other.',
+    'Up to ten conversations are ranked by activity and diversity across feeds.',
+    'Recent activity compares the last six hours with the six hours before them.',
+    'Trace Origin shows when each feed first covered the conversation.',
+  ],
   Briefing: [
-    'Choose a conversation to see its coverage.',
-    'Numbers in brackets open original posts.',
-    'Expand Narrative intelligence to compare wording.',
+    'Editions rank news by significance and include regional picks.',
+    'Quick reads allow about 30 seconds per story. Extended adds more coverage.',
+    'Story evolution follows reports up to the edition time.',
+    'Conversations includes original posts and narrative comparisons.',
   ],
   News: [
-    'News maps the reported event. Origins maps the earliest observed conversation.',
+    'Globe shows a rotating Earth. Map uses the Equal Earth projection.',
     'Deeper blue means more top stories. Orange marks multiple publishers or a WHO bulletin.',
-    'Global headlines cover the world. In View follows the globe. Zoom to Country for city markers.',
+    'Choose regions and subregions in Filters. Zoom to Country or choose a mapped city.',
     'Replay shows only regional reports collected by that time.',
-  ],
-  Geographic: [
-    'Each conversation uses its earliest observed post across snapshots in range.',
-    'Filter to author profiles to exclude repository owners and publishers. The actual posting location may differ.',
-    'Deeper blue marks more mapped conversations. Orange marks rising activity.',
-    'Drag to rotate, scroll to zoom or choose a country to inspect its evidence.',
   ],
   Globe: [
     'Each landmass represents a topic.',
@@ -70,19 +71,16 @@ const guides: Record<string, string[]> = {
     'Orange marks significant activity. Drag to rotate and scroll to zoom.',
   ],
   Topics: [
-    'Larger tiles have more posts.',
-    'Stronger blues indicate faster growth.',
-    'An orange triangle means activity rose. Select a tile to explore.',
+    'Larger tiles have more posts or regional reports.',
+    'Darker blue in light mode and lighter blue in dark mode indicate growth.',
+    'Orange marks growth. Open a tile on the globe or compare feed groups.',
   ],
-  Discover: [
-    'Drift visits active regions every 20 seconds.',
-    'Blue intensity tracks activity.',
-    'Pause to read or choose another stop.',
-  ],
+
   Emerging: [
-    'Bars count posts in two-hour windows.',
-    'Orange marks strong signals on multiple feeds.',
-    'Choose a row to inspect the evidence.',
+    'News tracks new publishers over three hours. Conversations track posts over two.',
+    'Orange marks strong growth with wider coverage.',
+    'The bars show each signal’s activity over 24 hours. The rightmost bar is the latest window.',
+    'Choose a row to inspect the evidence.'
   ],
   Compare: [
     'Choose two groups of feeds.',

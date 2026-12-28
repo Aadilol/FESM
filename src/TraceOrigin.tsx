@@ -1,17 +1,23 @@
-import { Share } from './Share.tsx'
+import { ConversationPinButton, PinsContext } from './Pinned.tsx'
+import { usePanelTransition } from './usePanelTransition.ts'
+import { useModalFocus } from './accessibility.ts'
 import { Help, Button, Disclosure } from './UI.tsx'
 import { Narrative } from './Narrative.tsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { type Moment } from './history.ts'
 import { elapsed, traceOrigin } from './origin.ts'
 import { topics, type Snapshot, type Conversation } from './topics.ts'
 import { stamp } from './TimeMachine.tsx'
+import { IntelligenceTabs, type IntelligenceView } from './Intelligence.tsx'
 import './origin.css'
 
 export type Session = {
   snapshot: Snapshot
   frames: Moment[]
   initial?: Conversation
+  opener?: HTMLElement
+  resume?: boolean
+  updateSummary?: string
   topic: number
   replay: boolean
 }
@@ -32,31 +38,26 @@ export function TraceOrigin({ session, close, locate }: Props) {
   }, [snapshot, topic])
   const [key, choose] = useState(initial?.key ?? groups[0]?.key)
   const group = groups.find((g) => g.key === key)
+  const pins = useContext(PinsContext)
   useEffect(() => {
-    const el = dialog.current!
-    const prior = document.activeElement as HTMLElement
-    const others = Array.from(el.parentElement!.children).filter(
-      (n): n is HTMLElement => n instanceof HTMLElement && n !== el,
-    )
-    others.forEach((n) => (n.inert = true))
-    el.focus()
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !el.querySelector(':popover-open')) {
-        const open = el.querySelector('details[open]')
-        if (open) open.removeAttribute('open')
-        else close()
-      }
+    if (group) pins?.openConversation(group,snapshot.discovery.asOf || snapshot.asOf)
+  }, [group?.key,snapshot.asOf])
+  const dismiss = usePanelTransition(dialog, {opener:session.opener})
+  const closePanel = () => dismiss(close)
+  useModalFocus(dialog, true, '.trace-close')
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || dialog.current?.querySelector(':popover-open')) return
+      const open = dialog.current?.querySelector('details[open]')
+      if (open) open.removeAttribute('open')
+      else closePanel()
     }
     window.addEventListener('keydown', escape)
-    return () => {
-      window.removeEventListener('keydown', escape)
-      others.forEach((n) => (n.inert = false))
-      prior?.focus()
-    }
-  }, [])
+    return () => window.removeEventListener('keydown', escape)
+  }, [closePanel])
   useEffect(() => {
     if (group)
-      history.replaceState(null, '', '#trace=' + encodeURIComponent(group.key) + '&at=' + snapshot.asOf)
+      history.replaceState(history.state, '', '#trace=' + encodeURIComponent(group.key) + '&at=' + snapshot.asOf)
   }, [group])
   return (
     <section
@@ -66,20 +67,20 @@ export function TraceOrigin({ session, close, locate }: Props) {
       role="dialog" aria-modal="true" aria-label="Trace origin"
 
       onClick={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target === e.currentTarget) closePanel()
       }}
     >
       <div className="origin-inner">
         <div className="origin-top">
           <strong>
-            <b /> Trace origin
+            <b /> Trace Origin
           </strong>
           <span>
             {replay ? 'Replay' : 'As of'} · {stamp.format(snapshot.asOf)}
           </span>
-          {group && <Share title={group.name} trace={group.key} />}
+          {group && <ConversationPinButton group={group} at={snapshot.discovery.asOf || snapshot.asOf}/>}
           <Help view="Trace" />
-          <button onClick={close}>Close ×</button>
+          <button className="trace-close" onClick={closePanel}>Close ×</button>
         </div>
         {group ? (
           <>
@@ -93,7 +94,9 @@ export function TraceOrigin({ session, close, locate }: Props) {
                 ))}
               </select>
             </label>
-            <Trail key={key} group={group} frames={frames} snapshot={snapshot} locate={locate} />
+            {key === initial?.key && session.updateSummary &&
+              <p className="story-pin-update">{session.updateSummary} since you last opened this conversation</p>}
+            <Trail resume={session.resume && key === initial?.key} key={key} group={group} frames={frames} snapshot={snapshot} locate={(item,time) => dismiss(() => locate(item,time))} />
           </>
         ) : (
           <div className="origin-empty">
@@ -114,17 +117,20 @@ function count(n: number, label: string) {
 }
 function Trail({
   group,
+  resume,
   frames,
   snapshot,
   locate,
 }: {
   group: Conversation
+  resume?: boolean
   frames: Moment[]
   snapshot: Snapshot
   locate: Props['locate']
 }) {
+  const [view, change] = useState<IntelligenceView>('Spread')
   const events = useMemo(() => traceOrigin(group, frames, snapshot), [group, frames, snapshot])
-  const [index, set] = useState(0),
+  const [index, set] = useState(resume ? Math.max(0,events.length-1) : 0),
     [playing, play] = useState(false)
   const [limit, setLimit] = useState(events.length)
   const [hot, highlight] = useState(-1)
@@ -183,7 +189,7 @@ function Trail({
     setLimit(i + 1)
     play(true)
   }
-  const partial = events.slice(0, limit)
+  const partial = view === 'Spread' ? events.slice(0, limit) : events
   const gaps = frames.some((f, i) => i > 0 && f.asOf - frames[i - 1].asOf > 31 * 60000)
   return (
     <>
@@ -196,6 +202,9 @@ function Trail({
           {elapsed(partial.at(-1)!.elapsed)}
         </span>
       </div>
+      <IntelligenceTabs available={['Spread','Perspectives']} view={view} change={value => {play(false); change(value)}}/>
+      {view === 'Perspectives' && <Narrative posts={events.map(e => e.post)} asOf={snapshot.asOf} expanded/>}
+      <div hidden={view !== 'Spread'}>
       <p className="prose">Follow the first observed post on each feed and see how coverage spread.</p>
       <div className="origin-plot">
         <div className="origin-axis">
@@ -375,7 +384,7 @@ function Trail({
           ))}
         </div>
       </div>
-      <Narrative posts={partial.map((e) => e.post)} asOf={snapshot.asOf} />
+      </div>
       <div className="prose">Timing alone can't show who influenced whom.</div>
       <Disclosure title="More">
         <p className="origin-note">

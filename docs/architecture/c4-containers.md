@@ -24,8 +24,8 @@ C4Container
   Rel(backup, archives, "Writes compressed archives and manifests", "Filesystem")
 ```
 
-The compiled web server switches its database connection to query-only mode after schema setup. Collection runs on its own cadence, coordinated by a database lease. In Compose, the UI can still serve saved data while the separate collector is down. A healthy HTTP response and current source data are separate checks.
+The compiled web server switches its database connection to query-only mode after schema setup. Collection runs on its own cadence, coordinated by a database lease. The UI can still serve saved data while the collector is down. A healthy HTTP response and current source data are separate checks.
 
-Browser preferences are stored in local storage. The rolling news database is stored on the host. The backup process shown here is scheduled in Compose and can also be invoked through the CLI.
+Browser preferences and pins are stored in local storage. The rolling news database is stored on the host. The backup process shown here is scheduled in Compose and can also be invoked through the CLI.
 
 Source anchors include [`server/start.ts`](../../server/start.ts), [`server/store.ts`](../../server/store.ts), [`server/collector.ts`](../../server/collector.ts) and [`server/backup.ts`](../../server/backup.ts).

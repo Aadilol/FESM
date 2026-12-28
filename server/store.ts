@@ -1,7 +1,9 @@
+import { feedFailure } from './source.ts'
 import { sourceHealth } from './source-health.ts'
 import { regional } from './regional.ts'
+import { eventHistory, eventLedger } from './event-ledger.ts'
+import { editionArchive } from './briefing-archive.ts'
 import { locate } from './events.ts'
-import { places } from './places.ts'
 import { summarize, sections, communities } from '../src/communities.ts'
 import { sharedPosts } from '../src/origin.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -39,19 +41,14 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
  );
  `)
   const index = schedule(db, semantic)
-  const locations = places(db)
   const regionalNews = regional(db)
+  const trackEvents = eventLedger(db, record)
+  const editions = editionArchive(db)
   let reports: Snapshot['news'],
     checked = 0
-  let pendingLocations: Promise<void> | undefined
   async function updateIndex(now: number, force = false) {
     await index.run(now, force)
-    if (!semantic) return
-    pendingLocations ??= locations.refresh(index.snapshot(now).groups, now).finally(() => {
-      cached = undefined
-      pendingLocations = undefined
-    })
-    await pendingLocations
+    cached = undefined
   }
   const history = openHistory(db)
   const init = db.prepare('INSERT OR IGNORE INTO feeds(name) VALUES(?)')
@@ -78,7 +75,6 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
       if (!posts.length) throw Error('No entries')
       db.exec('BEGIN IMMEDIATE')
       try {
-        locations.ingest(posts, now)
         for (const p of posts) put.run(name, p.url, p.title, p.published, p.tags, p.discussion ?? null)
         for (const p of posts) if (p.image) photo.run(p.url, p.image, p.published)
         db.prepare('DELETE FROM media WHERE published<?').run(now - 30 * 86400000)
@@ -90,12 +86,7 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
         throw error
       }
     } catch (error) {
-      const reason =
-        error instanceof FeedError
-          ? error.message
-          : error instanceof Error && error.name === 'TimeoutError'
-            ? 'Timed out'
-            : 'Feed unavailable'
+      const reason = error instanceof FeedError ? error.message : feedFailure(error)
       const next = Math.max(
         now + Math.min(intervals[name], 900) * 1000,
         error instanceof FeedError ? error.retryAt + 1000 : 0,
@@ -147,10 +138,10 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     )
     if (!reports || now - checked > 60000 || now < checked) {
       checked = now
-      reports = regionalNews.reports(now).flatMap((r) => {
+      reports = trackEvents(regionalNews.reports(now).flatMap((r) => {
         const located = locate(r)
         return located ? [located] : []
-      })
+      }), now)
     }
     cached = {
       health: sourceHealth(db, now, !record),
@@ -162,7 +153,6 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
       clusters: rank(posts, now),
       discovery: index.snapshot(now),
     }
-    cached.locations = locations.snapshot(now)
     const urls = new Set(cached.discovery.groups.flatMap((g) => g.stories.map((p) => p.url)))
     cached.excerpts = Object.fromEntries(
       db
@@ -173,16 +163,14 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     )
     cached.shared = sharedPosts(posts, cached.discovery.groups)
     if (!record) return cached
-    // Keep live lookups for older groups available to the map while avoiding
-    // repeated copies of unrelated bylines in every archived minute.
-    const locationsAtCapture = Object.fromEntries(
-      Object.entries(cached.locations).filter(([key, entry]) => entry.code || urls.has(key.slice(5))),
-    )
-    history.record({ ...cached, health: undefined, locations: locationsAtCapture, news: undefined, media: undefined })
+    editions.record(reports,now)
+    history.record({ ...cached, health: undefined, news: undefined, media: undefined })
     return cached
   }
   return {
     healthy: () => Boolean(db.prepare('SELECT 1 FROM feeds LIMIT 1').get()),
+    evolution: (event: string, at: number) => eventHistory(db, event, at),
+    editions: editions.read,
     archive: history.archive,
     selectHistory: history.select,
     historyPayloads: history.payloads,
@@ -196,7 +184,6 @@ export function createStore(db: DatabaseSync, load = fetchFeed, semantic = false
     async close() {
       await Promise.allSettled(pending.values())
       await index.wait()
-      await pendingLocations
       await regionalNews.wait()
       db.close()
     },

@@ -1,8 +1,10 @@
+import { topics, type Cluster } from './topics.ts'
 import type { Coverage } from './communities.ts'
 import type { Conversation, Snapshot, Story } from './topics.ts'
 
 export const minute = 60000
 export const hour = minute * 60
+export const historyGap = hour / 2
 export const ranges = [1, 6, 24, 168, 720] as const
 export type RangeHours = (typeof ranges)[number]
 export interface Moment extends Snapshot {
@@ -47,12 +49,19 @@ export function pack(moments: Moment[], first: number): Archive {
   return { first, stories, frames }
 }
 
+function restoreClusters(saved: Cluster[]) {
+  // Topic IDs are append-only. Saved snapshots predate some continents.
+  return topics.map((_, id) => saved[id] ?? {
+    id, count: 0, history: Array(24).fill(0), stories: [], sources: [], score: 0, change: null,
+  })
+}
+
 export function unpack(archive: Archive): Moment[] {
   const decode = (id: number) => archive.stories[id]
   return archive.frames.map((f) => ({
     ...f,
     coverage: f.coverage?.map((c) => ({ ...c, examples: c.examples.map((list) => list.map(decode)) })),
-    clusters: f.clusters.map((c) => ({ ...c, stories: c.stories.map(decode) })),
+    clusters: restoreClusters(f.clusters.map((c) => ({ ...c, stories: c.stories.map(decode) }))),
     discovery: {
       ...f.discovery,
       groups: f.discovery.groups.map((g) => ({ ...g, stories: g.stories.map(decode) })),
@@ -84,6 +93,11 @@ export function frameAt(frames: Moment[], at: number) {
   }
   return Math.max(0, lo - 1)
 }
+export function snapshotAt(frames: Moment[], time: number) {
+  const frame = frames[frameAt(frames, time)]
+  return frame && frame.asOf <= time ? frame : undefined
+}
+
 export function windowFrames(all: Moment[], hours: RangeHours) {
   if (!all.length) return []
   const from = all[all.length - 1].asOf - hours * hour

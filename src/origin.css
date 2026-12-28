@@ -340,3 +340,5 @@
     padding-top: var(--cell);
   }
 }
+
+.origin .story-detail-tabs { padding: var(--two) 0; }

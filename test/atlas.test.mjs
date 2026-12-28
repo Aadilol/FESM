@@ -35,3 +35,34 @@ test('weak tags and spam do not displace relevant space posts', () => {
     { ...p, url: 'https://dev.to/c', title: 'Observing two moons of Mars' }]
   assert.equal(rank(rows, 2)[1].count, 1)
 })
+
+test('expanded semantic topics classify news by subject and use trusted tags with context', async () => {
+  const { aroundTheWeb } = await import('../src/topics.ts')
+  const fixtures = [
+    ['Al Jazeera', 'Myanmar announces ceasefire after renewed air strikes', '', 'Conflict & diplomacy'],
+    ['BBC World', 'South Korean students march on parliament over judge impeachment', '', 'Public affairs'],
+    ['Hacker News', 'A surgery could help prosthetics feel like part of the body', '', 'Health'],
+    ['Guardian World', 'England recall fast bowler ahead of cricket semifinal', '', 'Sport'],
+    ['ScienceDaily', 'The strange behaviour of an orphaned baby elephant', '', 'Science & discoveries'],
+    ['DEV', 'Batch onboarding models into a shared platform', 'devops architecture', 'Cloud & systems'],
+  ]
+  for (const [source, title, tags, name] of fixtures)
+    assert.equal(topics[classify({source, title, tags})].name, name, title)
+  assert.equal(classify({source:'DEV', title:'A letter to my friends', tags:'ai'}), aroundTheWeb)
+})
+
+test('card quality preserves short news headlines and suppresses low-signal titles', async () => {
+  const { cleanHeadline, headlineQuality } = await import('../src/headline.ts')
+  assert.equal(headlineQuality({source:'BBC World', title:'Parliament approves new budget'}), 1)
+  assert.equal(headlineQuality({source:'DEV', title:'Cómo comprobar un código para leer en una hoja'}), 0)
+  assert.ok(headlineQuality({source:'GitHub', title:'owner/repository'}) <= .2)
+  const social = {source:'Bluesky', title:'Japan approves new flood plan https://example.com #News #Climate'}
+  assert.equal(cleanHeadline(social), 'Japan approves new flood plan')
+})
+
+test('story cards recognize paraphrased headlines with an attribution suffix', async () => {
+  const { headlineTerms, sameHeadline } = await import('../src/headline.ts')
+  const truce = headlineTerms('US-China trade truce extended by six months, Bessent says')
+  assert.ok(sameHeadline(truce, headlineTerms('US and China agree to extend trade truce for another six months')))
+  assert.ok(!sameHeadline(truce, headlineTerms('US farmers weigh impact of tariffs as China negotiations continue')))
+})

@@ -11,7 +11,7 @@ Use Node 24 and run `npm ci` from the repository root. Run `npm run environment`
 | Compiled local app | `npm run start:local` on 8081 | `.murmur-staging/` |
 | Production | `npm start` with FESM_ENV=production | `.murmur-production/` |
 
-Each directory owns its SQLite database, journal files and model cache. The first semantic run in a new environment may download the model. The staging command sets `FESM_ENV` for its own process. For separate collection commands, set the process variable explicitly in a dedicated PowerShell terminal.
+Each directory owns its SQLite database, journal files and model cache. The first semantic run in a new environment may download the model. The staging command sets FESM_ENV only for its own process and children. For separate collection commands, set the process variable explicitly in a dedicated PowerShell terminal.
 
 ```powershell
 $env:FESM_ENV = 'staging'

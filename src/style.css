@@ -599,13 +599,6 @@ h1 {
     top: 84px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  :before,
-  :after {
-    animation: none !important;
-  }
-}
 .thumbs {
   position: absolute;
   bottom: 36px;
