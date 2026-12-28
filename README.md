@@ -1,5 +1,15 @@
 # FESM — Four Eyes See More (Than Two)
 
+## Run FESM from your Windows desktop
+
+With Node.js 24 installed, run `npm.cmd ci` once from the repository folder. Then create the shortcut in PowerShell.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-desktop-shortcut.ps1
+```
+
+Double-click **FESM** on your desktop to start the app and collector and open your browser. Keep the FESM terminal open while you use it. If it is already running, open [localhost:8081](http://127.0.0.1:8081/) directly. The equivalent terminal command is `npm.cmd run start:local`.
+
 ## Geographic view
 
 Choose Geographic, then Globe or Map in the bottom controls. The flat Equal Earth view wraps longitude and shares the globe’s country grid, camera and story selection. Drag to pan, pinch or scroll to zoom, or focus the canvas and use the arrow and plus/minus keys. Country edges strengthen at higher zoom. Small islands may only have pins at the available resolution.
