@@ -2,6 +2,10 @@
 
 [Try the public snapshot demo](https://fesm-tt-demo.vercel.app/) in your browser without installing FESM.
 
+## What FESM is
+
+FESM (Four Eyes See More Than Two) is a self-hosted web app for exploring public news and online conversations. It maps coverage by geography and topic so you can compare sources and see how stories develop over time.
+
 ## Local setup
 
 Install Git and Node.js 24. In PowerShell or a terminal, clone FESM and install its dependencies once.
@@ -30,9 +34,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-deskto
 
 Double-click **FESM** on your desktop to start the app and open your browser. If PowerShell blocks `npm.ps1`, use `npm.cmd` in the setup commands.
 
-## What FESM is
-
-FESM (Four Eyes See More Than Two) is a self-hosted web app for exploring public news and online conversations. It maps coverage by geography and topic so you can compare sources and see how stories develop over time.
 
 ## How it works
 
