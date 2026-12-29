@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { eventHistory, eventLedger } from '../server/event-ledger.ts'
+import { eventHistory, eventLedger, snapshotEventHistory } from '../server/event-ledger.ts'
 import { milestones } from '../src/evolution.ts'
 
 const hour = 3600000
@@ -45,5 +45,32 @@ test('database history is event-specific, read-only, bounded by both clocks and 
   assert.equal(eventHistory(db,'one',now+hour,now+11*hour).length,0)
   assert.equal(eventHistory(db,'one',now+10*hour,now+11*hour).length,3)
   assert.equal(eventHistory(db,'one',now+10*hour,now+31*24*hour).length,0)
+  db.close()
+})
+
+test('public snapshot history includes only represented events and safe reports known at capture', () => {
+  const db = new DatabaseSync(':memory:')
+  eventLedger(db,true)
+  const insert = db.prepare('INSERT INTO event_reports VALUES(?,?,?,?,?,?,?,?)')
+  const capture = now+11*hour
+  const rows = [
+    [a,'shown'],
+    [c,'shown'],
+    [d,'unrelated'],
+    [{...a,url:'https://example.org/unseen',observed:capture+1},'shown'],
+    [{...a,url:'https://example.org/unpublished',published:capture+1},'shown'],
+    [{...a,url:'https://user:pass@example.org/private'},'shown'],
+  ]
+  for (const [r,event] of rows) insert.run(r.url,event,now,r.observed,r.published,r.title,r.source,r.code)
+  db.exec('PRAGMA query_only=ON')
+  const snapshot = snapshotEventHistory(db,[
+    {...a,eventId:'shown',seen:a.observed},
+    {...c,eventId:'shown',seen:c.observed},
+    {...d,eventId:'unrelated',seen:capture+1},
+  ],capture)
+  assert.deepEqual(Object.keys(snapshot),['shown'])
+  assert.deepEqual(snapshot.shown.map(r=>r.url),[a.url,c.url])
+  assert.deepEqual(milestones(snapshot.shown,now+2*hour),[])
+  assert.deepEqual(milestones(snapshot.shown,capture).flatMap(s=>s.reports.map(r=>r.url)),[a.url,c.url])
   db.close()
 })

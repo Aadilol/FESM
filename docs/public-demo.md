@@ -26,4 +26,4 @@ Run the same command after a later collection cycle to refresh the demo. It rebu
 
 Visitors can explore the snapshot while your PC is off. Coverage stays frozen between publishes, some features that need the server are limited, and external thumbnails still depend on their source hosts.
 
-The Time Machine replays the snapshots included in the export. The **Timeline** tab in **Story Details** needs the separate event report history served by `/api/evolution`. The static export excludes that history, so the tab is hidden in the demo.
+The Time Machine replays the snapshots included in the export. **Story Details → Timeline** shows the bundled report history for tracked stories. It uses the same milestone rules as the full app and only shows reports published and observed by the selected time. Stories without saved evidence have no Timeline tab.

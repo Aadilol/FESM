@@ -4,7 +4,7 @@ import { milestones, type Evidence, type Milestone } from './evolution.ts'
 import { reportKey, type EventStory, type NewsReport } from './news.ts'
 import { Button, Link } from './UI.tsx'
 import { stamp } from './TimeMachine.tsx'
-import { offline } from './pulse.ts'
+import { offline, savedStoryHistory } from './pulse.ts'
 import { StoryCoverage } from './StoryCoverage.tsx'
 import { Media } from './Card.tsx'
 import { IntelligenceTabs, views, type IntelligenceView } from './Intelligence.tsx'
@@ -44,13 +44,16 @@ type Props = StoryOptions & {
 }
 export function EvolutionPanel({report, at, opener, inferred, onResumed, resume, close, rewind, frameFor, story, narrative, onCountry, updateSummary}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [view, setView] = useState<IntelligenceView>(resume ? 'Timeline' : 'Overview')
+  const tracked = !!report.eventId && !offline
+  const cached = offline && report.eventId && Object.hasOwn(savedStoryHistory, report.eventId)
+    ? savedStoryHistory[report.eventId] : undefined
+  const hasTimeline = tracked || !!cached?.some(row => row.observed <= at && row.published <= at)
+  const [view, setView] = useState<IntelligenceView>(resume && hasTimeline ? 'Timeline' : 'Overview')
   const [broken, failImage] = useState(false)
   const pins = useContext(PinsContext)
   const isPinned = !!pins?.hasStory(report)
-  const tracked = !!report.eventId && !offline
   const available = views.filter(name => name === 'Overview' || name === 'Coverage' ||
-    (name === 'Perspectives' && (tracked || !!narrative)) || (name === 'Timeline' && tracked))
+    (name === 'Perspectives' && (tracked || !!narrative)) || (name === 'Timeline' && hasTimeline))
   const image = report.image ?? story?.reports.find(item => item.image)?.image
   const dismiss = usePanelTransition(dialog, {opener,modal:true})
   function closePanel(after?: () => void) {
@@ -90,7 +93,8 @@ export function EvolutionPanel({report, at, opener, inferred, onResumed, resume,
       </section>}
       {view !== 'Overview' && <section aria-label={view}>
         {view === 'Coverage' && story && <StoryCoverage story={story}/>}
-        {tracked && (view !== 'Coverage' || !story) && <StoryTimeline view={view} onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
+        {((view === 'Timeline' && hasTimeline) || (tracked && (view !== 'Coverage' || !story))) &&
+          <StoryTimeline cached={cached} view={view} onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
           rewind={(point, time) => closePanel(() => rewind(point, time))}/>}
         {view === 'Perspectives' && narrative && <>{inferred && <p>Similar headlines may describe a different event.</p>}<h3>{inferred ? 'Possible related conversation' : 'Related conversation'}</h3>{narrative}</>}
 
@@ -99,13 +103,26 @@ export function EvolutionPanel({report, at, opener, inferred, onResumed, resume,
   </dialog>
 }
 
-function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: Pick<Props, 'onResumed' | 'resume' | 'report' | 'at' | 'rewind' | 'frameFor'> & {view: IntelligenceView}) {
+function StoryTimeline({cached, view, report, at, rewind, frameFor, resume, onResumed}: Pick<Props, 'onResumed' | 'resume' | 'report' | 'at' | 'rewind' | 'frameFor'> & {view: IntelligenceView; cached?: Evidence[]}) {
   const [steps, setSteps] = useState<Milestone[]>()
   const [failed, fail] = useState(false)
   const [attempt, retry] = useState(0)
   const [selected, select] = useState(0)
   const [sortLatest, reverse] = useState(!!resume)
   useEffect(() => {
+    function show(rows: Evidence[]) {
+      const timeline = milestones(rows,at)
+      if (resume && timeline.length) {
+        select(timeline.length - 1)
+        if (!offline) onResumed(report.eventId!, at)
+      }
+      setSteps(timeline)
+    }
+    if (cached) {
+      show(cached)
+      return
+    }
+    if (offline) return
     const controller = new AbortController()
     fail(false)
     fetch('/api/evolution?event=' + encodeURIComponent(report.eventId!) + '&at=' + at, {
@@ -113,17 +130,10 @@ function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: 
     }).then(async result => {
       if (!result.ok) throw Error()
       const rows: Evidence[] = await result.json()
-      if (!controller.signal.aborted) {
-        const timeline = milestones(rows,at)
-        if (resume && timeline.length) {
-          select(timeline.length - 1)
-          onResumed(report.eventId!, at)
-        }
-        setSteps(timeline)
-      }
+      if (!controller.signal.aborted) show(rows)
     }).catch(() => {if (!controller.signal.aborted) fail(true)})
     return () => controller.abort()
-  }, [report.eventId,at,attempt])
+  }, [report.eventId,at,attempt,cached])
   const rows = steps?.flatMap(step => step.reports) ?? []
   const last = steps?.at(-1)
   const total = steps?.reduce((sum,s) => sum+s.reports.length,0) ?? 0
@@ -133,6 +143,7 @@ function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: 
   const ordered = sortLatest ? steps?.slice().reverse() : steps
   return <>
         <p className="evo-label">Through {stamp.format(at)}</p>
+        {cached && <p>Report history included in this snapshot.</p>}
         {failed ? <p role="alert">Couldn’t load this event. <Button onClick={() => retry(attempt+1)}>Try again</Button></p>
           : !steps ? <p role="status" className="loading">Loading reports <b/></p>
           : !last ? <p>No matching reports remain for this time. Reopen the story on the live globe.</p>
@@ -146,7 +157,7 @@ function StoryTimeline({view, report, at, rewind, frameFor, resume, onResumed}: 
             <span>{count(last.publishers,'publisher')}</span>
             <span>{last.countries.length} {last.countries.length === 1 ? 'country' : 'countries'}</span>
           </div>
-          <p>{total === 1 ? 'One report so far. Check back as coverage develops.' :
+          <p>{total === 1 ? (cached ? 'One report in this snapshot.' : 'One report so far. Check back as coverage develops.') :
             minutes > 0 ? 'The first and latest reports were published about ' + span + ' apart.' :
             'These reports were published less than a minute apart.'}</p>
           {total > steps.length && <p>Related reports are grouped into milestones. Open a milestone to see each report.</p>}

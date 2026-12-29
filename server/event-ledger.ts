@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { newsByCountry, reportKey, type NewsReport } from '../src/news.ts'
+import type { Evidence } from '../src/evolution.ts'
+import { publicLink } from './source.ts'
 
 const day = 86400000
 type Entry = { url: string; event: string; start: number; observed: number }
@@ -9,7 +11,20 @@ export function eventHistory(db: DatabaseSync, event: string, at: number, now = 
   // Both clocks matter. A backdated article must not appear before FESM collected it.
   return db.prepare(`SELECT url, title, source, country AS code, published, observed
     FROM event_reports WHERE event=? AND observed BETWEEN ? AND ? AND published<=?
-    ORDER BY observed,published,url`).all(event, now - 30 * day, at, at)
+    ORDER BY observed,published,url`).all(event, now - 30 * day, at, at) as unknown as Evidence[]
+}
+
+export function snapshotEventHistory(db: DatabaseSync, news: NewsReport[], at: number) {
+  const events = new Set(news.flatMap(report =>
+    report.eventId && report.seen <= at && report.published <= at ? [report.eventId] : []))
+  const history: Record<string, Evidence[]> = Object.create(null)
+  for (const event of events) {
+    const rows = eventHistory(db, event, at, at).filter(report => {
+      try { return publicLink(new URL(report.url)) } catch { return false }
+    })
+    if (rows.length) history[event] = rows
+  }
+  return history
 }
 
 // Each row is an observation, independent of the headline currently leading a card.

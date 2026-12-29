@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { topics, type Snapshot } from './topics.ts'
+import type { Evidence } from './evolution.ts'
 
 const embedded = document.getElementById('snapshot')?.textContent
 const saved: Snapshot | undefined = embedded ? JSON.parse(embedded) : undefined
 export const offline = !!saved
 export const publicSnapshotDate = document.querySelector<HTMLMetaElement>('meta[name="fesm-public-snapshot"]')?.content
+const storyHistory = offline && document.getElementById('story-history')?.textContent
+export const savedStoryHistory: Readonly<Record<string, Evidence[]>> =
+  storyHistory ? JSON.parse(storyHistory) : {}
 export const emptySnapshot: Snapshot = {
   asOf: 0,
   feeds: [],

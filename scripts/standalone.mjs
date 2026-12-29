@@ -7,6 +7,7 @@ const demo = process.argv.includes('--public-demo')
 if (demo) process.env.FESM_ENV = 'staging'
 const { requireLocalRuntime, runtime } = await import('../server/runtime.ts')
 const { openReader, openStore } = await import('../server/store.ts')
+const { snapshotEventHistory } = await import('../server/event-ledger.ts')
 
 requireLocalRuntime()
 function recordedAt() {
@@ -67,11 +68,20 @@ const output = html.replace('</body>', () =>
 if (demo) {
   const directory = '.murmur-public-demo'
   const date = new Date(snapshot.asOf).toISOString()
+  const db = new DatabaseSync(runtime.database, { readOnly: true })
+  let storyHistory
+  try {
+    storyHistory = snapshotEventHistory(db, snapshot.news ?? [], snapshot.asOf)
+  } finally {
+    db.close()
+  }
   mkdirSync(directory, { recursive: true })
   writeFileSync(directory + '/.vercelignore', '*\n!index.html\n!vercel.json\n')
   writeFileSync(directory + '/index.html', output
     .replace('</head>', '<meta name="fesm-public-snapshot" content="' + date + '">\n</head>')
-    .replace(/<title>.*?<\/title>/, '<title>fesm.tt-demo</title>'))
+    .replace(/<title>.*?<\/title>/, '<title>fesm.tt-demo</title>')
+    .replace('</body>', () =>
+      '<script id="story-history" type="application/json">' + embedded(storyHistory) + '</script></body>'))
   writeFileSync(directory + '/vercel.json', JSON.stringify({
     framework: null, buildCommand: null, installCommand: null, outputDirectory: '.',
     headers: [{ source: '/(.*)', headers: [
@@ -84,7 +94,8 @@ if (demo) {
       { key: 'X-Content-Type-Options', value: 'nosniff' },
     ] }],
   }, null, 2) + '\n')
-  console.log('Public snapshot for ' + date + ' saved in ' + directory + '/index.html')
+  console.log('Public snapshot for ' + date + ' with ' + Object.keys(storyHistory).length +
+    ' story timelines saved in ' + directory + '/index.html')
 } else {
   writeFileSync('dist/FESM.html', output)
   console.log('Standalone preview saved in dist/FESM.html')
