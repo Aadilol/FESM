@@ -30,7 +30,7 @@ import { TraceOrigin, type Session } from './TraceOrigin.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { frameAt, trackConversation, hour, historyGap } from './history.ts'
 import { topics, type Cluster, type Conversation } from './topics.ts'
-import { usePulse, useVisible, offline, emptySnapshot } from './pulse.ts'
+import { usePulse, useVisible, offline, emptySnapshot, publicSnapshotDate } from './pulse.ts'
 import { VisitPanel, useVisit } from './Visit.tsx'
 import { useTimeMachine } from './TimeMachine.tsx'
 import { newsTiles } from './topicTiles.ts'
@@ -87,7 +87,7 @@ export default function Atlas() {
   const [section, setSection] = useState('All news')
   const [earthMode, setEarth] = useState(() => {
     const savedMode = preference('fesm-globe-mode')
-    return savedMode ? savedMode === 'geographic' : !offline
+    return savedMode ? savedMode === 'geographic' : !offline || !!publicSnapshotDate
   })
   const zoomMenu = useRef<HTMLDivElement>(null)
   const zoomTrigger = useRef<HTMLButtonElement>(null)
@@ -1108,7 +1108,12 @@ export default function Atlas() {
               setSettings(!settings || !healthOpen)
             }}
           >
-            {!live
+            {publicSnapshotDate ? <span className="snapshot-date">
+              {live ? 'Snapshot' : 'History'}
+              <time dateTime={publicSnapshotDate} title={publicSnapshotDate}>
+                {new Intl.DateTimeFormat('en', { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' }).format(new Date(publicSnapshotDate))}
+              </time>
+            </span> : !live
               ? 'History'
               : offline
                 ? 'Snapshot'

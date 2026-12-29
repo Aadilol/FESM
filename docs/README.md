@@ -13,4 +13,5 @@
 | Source health and operations | [Monitoring](monitoring.md) |
 | Backups and restore | [Recovery](../RECOVERY.md) |
 | Public pages and previews | [Public information](public-information.md) |
+| Cached Vercel demo | [Public snapshot demo](public-demo.md) |
 | System diagrams and source pointers | [C4 architecture](architecture/README.md) |

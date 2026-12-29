@@ -4,6 +4,7 @@ import { topics, type Snapshot } from './topics.ts'
 const embedded = document.getElementById('snapshot')?.textContent
 const saved: Snapshot | undefined = embedded ? JSON.parse(embedded) : undefined
 export const offline = !!saved
+export const publicSnapshotDate = document.querySelector<HTMLMetaElement>('meta[name="fesm-public-snapshot"]')?.content
 export const emptySnapshot: Snapshot = {
   asOf: 0,
   feeds: [],

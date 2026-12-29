@@ -1,22 +1,48 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { build } from 'vite'
 
-import { requireLocalRuntime } from '../server/runtime.ts'
-import { openStore } from '../server/store.ts'
+const demo = process.argv.includes('--public-demo')
+if (demo) process.env.FESM_ENV = 'staging'
+const { requireLocalRuntime, runtime } = await import('../server/runtime.ts')
+const { openReader, openStore } = await import('../server/store.ts')
 
 requireLocalRuntime()
-const store = openStore()
-const snapshot = store.snapshot()
-const archive = JSON.stringify(store.archive(720, snapshot.asOf, true)).replaceAll('<', '\\u003c')
-await store.close()
+function recordedAt() {
+  const db = new DatabaseSync(runtime.database, { readOnly: true })
+  try {
+    const time = Number(db.prepare('SELECT MAX(at) AS at FROM timeline WHERE recorded=1').get()?.at)
+    if (!Number.isSafeInteger(time) || time <= 0 || time > Date.now())
+      throw Error('No recorded snapshot found. Start FESM and let the collector complete a cycle.')
+    return time
+  } finally {
+    db.close()
+  }
+}
+
+const at = demo ? recordedAt() : undefined
+const store = demo ? openReader() : openStore()
+const { snapshot, archive } = await (async () => {
+  try {
+    const snapshot = store.snapshot(at)
+    if (demo) snapshot.health = undefined
+    const archive = store.archive(demo ? 168 : 720, snapshot.asOf, !demo)
+    return { snapshot, archive }
+  } finally {
+    await store.close()
+  }
+})()
 if (!snapshot.clusters.some((c) => c.count))
   throw Error('Run npm run collect to populate the local cache before exporting.')
-const payload = JSON.stringify(snapshot).replaceAll('<', '\\u003c')
-await build()
-const file = (path) => readFileSync('dist' + path, 'utf8')
+const embedded = value => JSON.stringify(value).replaceAll('<', '\\u003c')
+const buildDir = demo ? '.murmur-demo-build' : 'dist'
+await build({ build: { outDir: buildDir } })
+const file = (path) => readFileSync(buildDir + path, 'utf8')
 const asData = (path, mime) =>
-  'data:' + mime + ';base64,' + readFileSync('dist' + path).toString('base64')
+  'data:' + mime + ';base64,' + readFileSync(buildDir + path).toString('base64')
 const logo = asData('/fesm.svg', 'image/svg+xml')
+let scriptHash
 const html = file('/index.html')
   .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/, (_, path) => {
     const css = file(path).replace(
@@ -27,22 +53,39 @@ const html = file('/index.html')
   })
   .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/, (_, path) => {
     const script = file(path).replace(/<\/script/gi, '<\\/script')
+    scriptHash = createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64')
     return '<script type="module">' + script + '</script>'
   })
   .replaceAll('/fesm.svg', logo)
 if (html.includes('/assets/') || !html.includes('<script type="module">') || !html.includes('<style>')) {
   throw Error('Unexpected Vite output. Check asset paths before exporting.')
 }
-writeFileSync(
-  'dist/FESM.html',
-  html.replace(
-    '</body>',
-    () =>
-      '<script id="snapshot" type="application/json">' +
-      payload +
-      '</script><script id="archive" type="application/json">' +
-      archive +
-      '</script></body>',
-  ),
-)
-console.log('Standalone preview saved in dist/FESM.html')
+const output = html.replace('</body>', () =>
+  '<script id="snapshot" type="application/json">' + embedded(snapshot) +
+  '</script><script id="archive" type="application/json">' + embedded(archive) +
+  '</script></body>')
+if (demo) {
+  const directory = '.murmur-public-demo'
+  const date = new Date(snapshot.asOf).toISOString()
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(directory + '/.vercelignore', '*\n!index.html\n!vercel.json\n')
+  writeFileSync(directory + '/index.html', output
+    .replace('</head>', '<meta name="fesm-public-snapshot" content="' + date + '">\n</head>')
+    .replace(/<title>.*?<\/title>/, '<title>FESM — Snapshot demo</title>'))
+  writeFileSync(directory + '/vercel.json', JSON.stringify({
+    framework: null, buildCommand: null, installCommand: null, outputDirectory: '.',
+    headers: [{ source: '/(.*)', headers: [
+      { key: 'Content-Security-Policy', value: [
+        "default-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'none'",
+        "script-src 'sha256-" + scriptHash + "'", "style-src 'unsafe-inline'",
+        "connect-src 'none'", "font-src data:", "img-src https: data:",
+      ].join('; ') },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+    ] }],
+  }, null, 2) + '\n')
+  console.log('Public snapshot for ' + date + ' saved in ' + directory + '/index.html')
+} else {
+  writeFileSync('dist/FESM.html', output)
+  console.log('Standalone preview saved in dist/FESM.html')
+}

@@ -26,6 +26,8 @@
     "locate": "node scripts/locate.mjs",
     "build": "tsc --noEmit && vite build",
     "standalone": "tsc --noEmit && node scripts/standalone.mjs",
+    "demo:prepare": "npm run standalone -- --public-demo",
+    "demo:publish": "npm run demo:prepare && npm exec --yes --package=vercel@69.10.0 -- vercel deploy --cwd .murmur-public-demo --prod",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test test/*.test.mjs"
   },

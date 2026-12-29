@@ -53,6 +53,8 @@ main .emerging-list .emerging-meta { line-height: 1.4; }
 main .topic-explorer .mosaic-title { letter-spacing: normal; text-transform: none; }
 main .compare-scroll .com-head { border-top: var(--rule); }
 main .compare-scroll .com-highlight { margin: 0; }
+main header .snapshot-date { display:grid; gap:2px; line-height:1.15; text-align:left; }
+main header .snapshot-date time { color:var(--ink-2); white-space:nowrap; }
 main .emerging-list .emerging-empty {
   padding:var(--two) var(--inset);
   margin:0;
