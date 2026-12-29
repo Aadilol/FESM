@@ -27,3 +27,5 @@ Run the same command after a later collection cycle to refresh the demo. It rebu
 Visitors can explore the snapshot while your PC is off. Coverage stays frozen between publishes, some features that need the server are limited, and external thumbnails still depend on their source hosts.
 
 The Time Machine replays the snapshots included in the export. **Story Details → Timeline** shows the bundled report history for tracked stories. It uses the same milestone rules as the full app and only shows reports published and observed by the selected time. Stories without saved evidence have no Timeline tab.
+
+**Story Details → Perspectives** uses the same bundled reports to compare how sources frame a story. FESM analyzes the saved headlines in the browser. A comparison requires reports from at least two sources, and rewinding excludes evidence first observed after the selected time.

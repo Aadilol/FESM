@@ -53,7 +53,7 @@ export function EvolutionPanel({report, at, opener, inferred, onResumed, resume,
   const pins = useContext(PinsContext)
   const isPinned = !!pins?.hasStory(report)
   const available = views.filter(name => name === 'Overview' || name === 'Coverage' ||
-    (name === 'Perspectives' && (tracked || !!narrative)) || (name === 'Timeline' && hasTimeline))
+    (name === 'Perspectives' && (hasTimeline || !!narrative)) || (name === 'Timeline' && hasTimeline))
   const image = report.image ?? story?.reports.find(item => item.image)?.image
   const dismiss = usePanelTransition(dialog, {opener,modal:true})
   function closePanel(after?: () => void) {
@@ -93,7 +93,8 @@ export function EvolutionPanel({report, at, opener, inferred, onResumed, resume,
       </section>}
       {view !== 'Overview' && <section aria-label={view}>
         {view === 'Coverage' && story && <StoryCoverage story={story}/>}
-        {((view === 'Timeline' && hasTimeline) || (tracked && (view !== 'Coverage' || !story))) &&
+        {((hasTimeline && (view === 'Timeline' || view === 'Perspectives')) ||
+          (tracked && view === 'Coverage' && !story)) &&
           <StoryTimeline cached={cached} view={view} onResumed={onResumed} resume={resume} report={report} at={at} frameFor={frameFor}
           rewind={(point, time) => closePanel(() => rewind(point, time))}/>}
         {view === 'Perspectives' && narrative && <>{inferred && <p>Similar headlines may describe a different event.</p>}<h3>{inferred ? 'Possible related conversation' : 'Related conversation'}</h3>{narrative}</>}
@@ -148,7 +149,7 @@ function StoryTimeline({cached, view, report, at, rewind, frameFor, resume, onRe
           : !steps ? <p role="status" className="loading">Loading reports <b/></p>
           : !last ? <p>No matching reports remain for this time. Reopen the story on the live globe.</p>
           : view === 'Perspectives' ? new Set(rows.map(r => r.source)).size < 2
-            ? <p>Only one source so far. Comparing perspectives requires at least two.</p>
+            ? <p>{cached ? 'Only one source in this snapshot.' : 'Only one source so far.'} Comparing perspectives requires at least two.</p>
             : <><h3>Reporting by publisher</h3><p>These patterns describe headline wording, not publisher intent.</p><Narrative posts={rows} asOf={at} expanded/></>
           : view === 'Coverage' ? rows.map(r => <p key={r.url}><Link href={r.url}>{r.source} · {r.title} ↗</Link></p>)
           : <>
