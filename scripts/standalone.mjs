@@ -71,7 +71,7 @@ if (demo) {
   writeFileSync(directory + '/.vercelignore', '*\n!index.html\n!vercel.json\n')
   writeFileSync(directory + '/index.html', output
     .replace('</head>', '<meta name="fesm-public-snapshot" content="' + date + '">\n</head>')
-    .replace(/<title>.*?<\/title>/, '<title>FESM — Snapshot demo</title>'))
+    .replace(/<title>.*?<\/title>/, '<title>fesm.tt-demo</title>'))
   writeFileSync(directory + '/vercel.json', JSON.stringify({
     framework: null, buildCommand: null, installCommand: null, outputDirectory: '.',
     headers: [{ source: '/(.*)', headers: [

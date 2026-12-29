@@ -1,5 +1,7 @@
 # FESM — Four Eyes See More (Than Two)
 
+[Try the public snapshot demo](https://fesm-tt-demo.vercel.app/) in your browser without installing FESM.
+
 ## Local setup
 
 Install Git and Node.js 24. In PowerShell or a terminal, clone FESM and install its dependencies once.

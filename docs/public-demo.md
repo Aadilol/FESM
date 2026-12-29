@@ -1,6 +1,6 @@
 # Public snapshot demo on Vercel
 
-[Open the public FESM snapshot](https://fesm-snapshot-demo.vercel.app/).
+[Open the public FESM snapshot](https://fesm-tt-demo.vercel.app/).
 
 The public demo is a static export from this repository. The full Node app and collector remain available on `main` for self-hosting. The demo has its own Vercel project and is published manually from the checkout that has the local cache.
 
@@ -20,8 +20,10 @@ Sign in once with `npm exec --yes --package=vercel@69.10.0 -- vercel login`. The
 npm run demo:publish
 ```
 
-On the first run from a checkout, link the folder to your dedicated FESM snapshot project. Select `fesm-snapshot-demo` in the original Vercel account to refresh the existing public URL. If you are publishing your own copy, create a separate project. The project connection is saved under the ignored export folder.
+On the first run from a checkout, link the folder to your dedicated FESM snapshot project. Select `fesm.tt-demo` in the original Vercel account to refresh the existing public URL. If you are publishing your own copy, create a separate project. The project connection is saved under the ignored export folder.
 
 Run the same command after a later collection cycle to refresh the demo. It rebuilds from the local cache and publishes a production update. Pushing application code to GitHub does not refresh this CLI-managed demo.
 
 Visitors can explore the snapshot while your PC is off. Coverage stays frozen between publishes, some features that need the server are limited, and external thumbnails still depend on their source hosts.
+
+The Time Machine replays the snapshots included in the export. The **Timeline** tab in **Story Details** needs the separate event report history served by `/api/evolution`. The static export excludes that history, so the tab is hidden in the demo.
